@@ -41,6 +41,7 @@ h2{font-size:22px;line-height:1.2;margin:0 0 12px;color:var(--cream)}
 h2.big{font:400 clamp(30px,4.6vw,44px)/1.05 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em;text-wrap:balance}
 h3{font-size:17px;margin:0 0 10px;color:var(--cream)}
 .hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+.lean{color:var(--cream)}.linkb{background:none;border:0;padding:0;font:inherit;color:var(--gold);text-decoration:underline;cursor:pointer}
 .c{text-align:center}
 label{display:block;font-weight:600;margin:14px 0 6px}
 input:not([type=file]),select{width:100%;min-height:48px;padding:10px 14px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:#0c0504}
@@ -244,6 +245,7 @@ body:has(#v-import:not([hidden])) .backdrop{--bgi:url(img/bg-import.jpg);--bgp:5
     <button class="cb yes" id="pYes" aria-label="Add to shortlist" title="Add to shortlist"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg></button>
    </div>
    <p class="hint c">Drag right for your shortlist, left for not tonight (it skips the next two days). Arrow keys work too. Swipes never change your taste.</p>
+   <p class="hint c lean" id="lean" hidden></p>
   </div>
   <aside class="side"><div class="ph" style="--ph:url(img/popcorn.jpg);--pp:50% 45%"></div>
    <h2>Tonight's shortlist <span id="shortN" class="cnt">0</span></h2>
@@ -529,7 +531,7 @@ function Deck(root,o){
   el.style.setProperty(v>0?'--oy':v<0?'--on':'--os',1);
   el.style.transform=v===0?'translateY(-115%)':`translate(${v*140}%,-30px) rotate(${v*24}deg)`;el.style.opacity=0;
   setTimeout(()=>{busy=false;const it=items[i++];o.onSwipe(it,v);draw()},RM?80:300)}
- return{load(list){o.msg='';items=list;i=0;draw()},show(html){o.msg=html;draw()},swipe:fly,get live(){return !o.msg&&i<items.length},left(){return items.length-i}}}
+ return{load(list){o.msg='';items=list;i=0;draw()},show(html){o.msg=html;draw()},swipe:fly,get live(){return !o.msg&&i<items.length},left(){return items.length-i},done(){return items.slice(0,i)},rest(){return items.slice(i)},setRest(l){items=items.slice(0,i).concat(l)}}}
 const msg=(h,p,btn)=>`<div class="msg"><b>${h}</b>${p?`<p>${p}</p>`:''}${btn||''}</div>`;
 const busyMsg=t=>`<div class="msg"><div class="spinner"></div><p>${t}</p></div>`;
 
@@ -538,6 +540,7 @@ const deckP=Deck($('#deckP'),{seen:false,
  onSwipe(it,v){const now=Date.now();
   if(v===1){S.swipes[it.k]={v:1,at:now};S.short=S.short.filter(x=>x.k!==it.k);S.short.unshift({k:it.k,why:it.why||''})}
   else if(v===-1)S.swipes[it.k]={v:-1,at:now};
+  if(v)leanAdd(it.k,v);
   else{S.seen.push(it.k);S.short=S.short.filter(x=>x.k!==it.k)}
   retaste();renderShort();save(v===0)},
  onEnd(){deckP.show(msg('That\'s the deck',S.short.length?`${S.short.length} on your shortlist. Pick one, or deal again.`:'Nothing grabbed you. Try a different mood.','<button class="btn red" data-act="deal">Deal again</button>'))}});
@@ -613,7 +616,39 @@ async function deal(){
  if(AI&&mood){deckP.show(busyMsg('Claude is reading your watchlist for that mood…'));
   try{items=await aiPick(mood,cand.slice(0,250),tasteNote(TM,'You'),12)}catch(e){aiErr(e)}
   if(id!==dealing)return}
- deckP.load(items&&items.length?items:localPick(mood,cand,12))}
+ DEALAI=!!(items&&items.length);DEALC=DEALAI?null:localPick(mood,cand,cand.length);
+ deckP.load(DEALAI?leanSort(items):leanSort(DEALC).slice(0,12))}
+/* tonight-only memory: what you swipe in this session nudges the rest of the deck.
+   Kept in memory only, so it resets when the page closes. It never touches your taste or ratings. */
+const LEAN={sw:[]};let DEALC=null,DEALAI=false;
+const LWT={g:6,m:6,d:8,e:4,c:4,l:4,r:3};
+function lfeats(f){if(!f)return[];const o=[];(f.g||[]).forEach(x=>o.push('g:'+x));(f.m||[]).forEach(x=>o.push('m:'+x));
+ if(f.y)o.push('e:'+decade(+f.y));if(f.c)o.push('c:'+f.c);if(f.l)o.push('l:'+f.l);String(f.d||'').split(', ').filter(Boolean).forEach(x=>o.push('d:'+x));
+ if(f.rt)o.push(f.rt<100?'r:short':f.rt>140?'r:long':'r:mid');return o}
+function leanW(){const w={};LEAN.sw.forEach(({k,v})=>lfeats(S.films[k]).forEach(x=>w[x]=(w[x]||0)+(v>0?1:-.6)));return w}
+function leanBoost(k,w){const n=LEAN.sw.length;if(n<3)return 0;let b=0;lfeats(S.films[k]).forEach(x=>b+=(w[x]||0)*LWT[x[0]]);return Math.max(-40,Math.min(40,b))*Math.min(1,(n-2)/3)}
+const lbase=c=>c.s!=null?c.s:c.p||0;
+function leanSort(list){if(!list||LEAN.sw.length<3)return list;const w=leanW(),sc=list.map(c=>({c,b:leanBoost(c.k,w)}));
+ const ord=sc.slice().sort((a,b)=>lbase(b.c)+b.b-lbase(a.c)-a.b);
+ /* every fifth card is a change of pace: a good film the lean would otherwise bury */
+ const alts=shuffle(sc.slice().sort((a,b)=>lbase(b.c)-lbase(a.c)).slice(0,Math.ceil(sc.length/2)).filter(x=>x.b<0));
+ const out=[],used=new Set();
+ for(const x of ord){if(out.length%5===4){const a=alts.find(y=>!used.has(y.c.k));if(a){used.add(a.c.k);out.push({...a.c,tag:'Change of pace'})}}
+  if(!used.has(x.c.k)){used.add(x.c.k);out.push(x.c)}}
+ return out}
+function leanAdd(k,v){LEAN.sw.push({k,v});renderLean();if(LEAN.sw.length<3)return;
+ const n=deckP.left();if(!n)return;
+ if(DEALAI){deckP.setRest(leanSort(deckP.rest()));return}
+ const seen=new Set([...deckP.done().map(x=>x.k),...S.short.map(x=>x.k)]);
+ deckP.setRest(leanSort(DEALC.filter(c=>!seen.has(c.k))).slice(0,n))}
+const LLAB=x=>{const t=x.slice(2);return({g:t.toLowerCase(),m:t,e:'the '+t,c:t,l:'in '+t,d:'films by '+t,r:{short:'under 100 minutes',long:'long films'}[t]})[x[0]]},LORD='gmeclrd',lord=l=>l.sort((a,b)=>LORD.indexOf(a[0])-LORD.indexOf(b[0])).map(LLAB);
+function renderLean(){const el=$('#lean');if(!el)return;if(LEAN.sw.length<3){el.hidden=true;return}
+ const w=leanW(),ks=Object.keys(w).filter(x=>x!=='r:mid'),
+  up=lord(ks.filter(x=>w[x]>=1.5).sort((a,b)=>w[b]*LWT[b[0]]-w[a]*LWT[a[0]]).slice(0,4)),
+  dn=lord(ks.filter(x=>w[x]<=-1.1).sort((a,b)=>w[a]*LWT[a[0]]-w[b]*LWT[b[0]]).slice(0,3));
+ el.hidden=false;
+ el.innerHTML=`${up.length||dn.length?`Tonight you're leaning toward ${up.length?esc(up.join(', ')):'something new'}${dn.length?`, away from ${esc(dn.join(', '))}`:''}. `:`Still working out tonight's mood from ${LEAN.sw.length} swipes. `}<button type="button" class="linkb" data-act="leanreset">Start fresh</button>`}
+
 
 function renderShort(){
  const L=S.short.filter(x=>S.films[x.k]);$('#shortN').textContent=L.length;
@@ -987,6 +1022,7 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('[data-act]');
  if(a){const act=a.dataset.act;
   if(act==='deal')deal();
+  if(act==='leanreset'){LEAN.sw=[];renderLean();deal()}
   if(act==='ddeal')dDeal();
   if(act==='dfriends')setDM('friends',true);
   if(act==='tnext'){TG.turn++;$('#tctrl').hidden=false;$('#turn').textContent=`${TG.m[TG.turn].name}'s turn`;deckT.load(TG.items)}
