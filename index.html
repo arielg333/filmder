@@ -739,6 +739,11 @@ function groupCand(M){
   const own=M.filter((m,i)=>sets[i].has(k)).map(m=>m.id==='me'?'your':m.name+"'s");
   const tags=[lists===M.length?'On everyone\'s watchlist':`From ${names(own)} watchlist${own.length>1?'s':''}`,sb.length?`${names(sb)} ${sb.length==1&&sb[0]!=='You'?'has':'have'} seen it`:''].filter(Boolean);
   return{k,ps,p:Math.max(1,Math.min(99,Math.round(ps.reduce((a,b)=>a+b,0)/ps.length-.35*(Math.max(...ps)-Math.min(...ps))+6*(lists-1)-10*sb.length))),tag:tags.join('|')}}).sort((x,y)=>y.p-x.p)}
+/* about one card in ten: a film from the group's watchlists that sits lower down but is off your usual map */
+function groupWild(items,cand){const u=usual(),have=new Set(items.map(x=>x.k)),med=cand.length?cand[cand.length>>1].p:0;
+ const wild=shuffle(cand.filter(c=>!have.has(c.k)&&c.p>=med)).map(c=>({...c,why:wildLocal(S.films[c.k],u)})).filter(c=>c.why).slice(0,Math.max(1,Math.round(items.length/10)))
+  .map(c=>({...c,tag:'Wildcard|'+c.tag}));
+ if(!wild.length)return items;const out=mixWild(items,wild);return out.slice(0,Math.max(items.length,5))}
 async function tStart(){
  const M=members();if(M.length<2)return;
  const mood=$('#tmood').value.trim(),n=+$('#tsize').value;let cand=groupCand(M);
@@ -748,6 +753,7 @@ async function tStart(){
  if(AI&&mood){deckT.show(busyMsg(`Claude is finding films for all ${M.length} of you…`));$('#turn').textContent='Dealing…';
   try{items=await aiPick(mood,cand.slice(0,250),`${M.length} friends are choosing one film to watch together. ${M.map(m=>tasteNote(m.T,m.name==='You'?'Person 1':m.name)).join(' ')} The match % is their combined match, lowered when they disagree; the last column says whose watchlist each film comes from and who has seen it; prefer films nobody has seen.`,n)}catch(e){aiErr(e)}}
  if(!items||!items.length)items=localPick(mood,cand,n);
+ items=groupWild(items,cand);
  TG={items,m:M,votes:M.map(()=>({})),turn:0};$('#turn').textContent=`You first, then ${names(M.slice(1).map(m=>m.name))}`;deckT.load(items)}
 function results(){
  $('#tctrl').hidden=true;$('#turn').textContent='Your results';$('#deckT').innerHTML='';$('#deckT').style.display='none';
