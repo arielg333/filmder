@@ -244,7 +244,7 @@ body:has(#v-import:not([hidden])) .backdrop{--bgi:url(img/bg-import.jpg);--bgp:5
     <button class="cb no" id="pNo" aria-label="Not tonight" title="Not tonight"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <button class="cb yes" id="pYes" aria-label="Add to shortlist" title="Add to shortlist"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg></button>
    </div>
-   <p class="hint c">Drag right for your shortlist, left for not tonight (it skips the next two days). Arrow keys work too. Swipes never change your taste.</p>
+   <p class="hint c">Drag right for your shortlist, left for not tonight (it skips the next two days). Arrow keys work too. About one card in ten is a wildcard: a film that isn't on your watchlist yet, picked for tonight. Swipes never change your taste.</p>
    <p class="hint c lean" id="lean" hidden></p>
   </div>
   <aside class="side"><div class="ph" style="--ph:url(img/popcorn.jpg);--pp:50% 45%"></div>
@@ -540,6 +540,7 @@ const deckP=Deck($('#deckP'),{seen:false,
  onSwipe(it,v){const now=Date.now();
   if(v===1){S.swipes[it.k]={v:1,at:now};S.short=S.short.filter(x=>x.k!==it.k);S.short.unshift({k:it.k,why:it.why||''})}
   else if(v===-1)S.swipes[it.k]={v:-1,at:now};
+  if(it.wild){if(v===1){S.sug=S.sug.filter(x=>x.k!==it.k);S.sug.unshift({k:it.k,why:it.why||'',at:now});if(!S.watch.includes(it.k))S.watch.push(it.k);renderDisc()}else if(v===-1)S.dx[it.k]='no'}
   if(v)leanAdd(it.k,v);
   else{S.seen.push(it.k);S.short=S.short.filter(x=>x.k!==it.k)}
   retaste();renderShort();save(v===0)},
@@ -617,7 +618,32 @@ async function deal(){
   try{items=await aiPick(mood,cand.slice(0,250),tasteNote(TM,'You'),12)}catch(e){aiErr(e)}
   if(id!==dealing)return}
  DEALAI=!!(items&&items.length);DEALC=DEALAI?null:localPick(mood,cand,cand.length);
- deckP.load(DEALAI?leanSort(items):leanSort(DEALC).slice(0,12))}
+ deckP.load(DEALAI?leanSort(items):leanSort(DEALC).slice(0,12));TW={id,items:[]};tonightWild(mood,id)}
+/* Tonight's wildcards: a film that is NOT on your watchlist, picked for tonight's mood and lean.
+   Inside Claude it asks Claude; on the phone it asks TMDB (with a key); otherwise it uses friends' favourites.
+   It arrives a moment after the deal and slides in at about card 5, then 15. */
+let TW={id:0,items:[]};const WC={};
+async function tonightWild(mood,id){
+ let buf=WC[mood];
+ if(!buf||!buf.length){buf=[];
+  try{
+   if(AI)buf=(await aiSuggest('',mood)).map(x=>({k:x.k,why:x.why}));
+   else if(typeof tmdbSuggest==='function'&&typeof TK!=='undefined'&&TK)buf=(await tmdbSuggest('',mood)).map(x=>({k:x.k,why:x.why}));
+  }catch(e){aiErr(e)}
+  if(!buf.length)buf=friendCand().slice(0,80).map(c=>({k:c.k,why:friendTag(c.k).split('|')[0]}));
+  WC[mood]=buf;save(true)}
+ if(id!==dealing)return;
+ const idx=knownIdx(),short=new Set(S.short.map(x=>x.k)),w=leanW();
+ let c=buf.filter(x=>S.films[x.k]&&!(x.k in S.dx)&&!isSug(x.k)&&!short.has(x.k)&&!S.watch.includes(x.k)&&!isKnown(idx,S.films[x.k].n,S.films[x.k].y)).map(x=>({...x,p:pct(x.k,TM)}));
+ const lf=moodFilter(mood,c);if(lf.active)c=lf.list;
+ c=c.map(x=>({...x,s:x.p+leanBoost(x.k,w)+Math.random()*6})).sort((a,b)=>b.s-a.s);
+ TW={id,items:c.slice(0,2).map(x=>({k:x.k,p:x.p,why:x.why,wild:1,tag:'Wildcard|Not on your watchlist'}))};
+ if(TW.items.length&&deckP.live)deckP.setRest(placeWild(deckP.rest(),true))}
+function placeWild(rest,shown){if(TW.id!==dealing||!TW.items.length)return rest;
+ /* shown: the next card is already on screen (outside a swipe), so it stays where it is */
+ const ks=new Set(TW.items.map(x=>x.k)),done=deckP.done(),f=shown&&rest[0],seen=new Set(done.map(x=>x.k));if(f)seen.add(f.k);
+ rest=rest.filter((x,i)=>(f&&!i)||!ks.has(x.k));
+ TW.items.forEach((x,j)=>{if(seen.has(x.k))return;const at=Math.min(rest.length,Math.max(f?1:0,4+10*j-done.length));rest.splice(at,0,x)});return rest}
 /* tonight-only memory: what you swipe in this session nudges the rest of the deck.
    Kept in memory only, so it resets when the page closes. It never touches your taste or ratings. */
 const LEAN={sw:[]};let DEALC=null,DEALAI=false;
@@ -638,9 +664,9 @@ function leanSort(list){if(!list||LEAN.sw.length<3)return list;const w=leanW(),s
  return out}
 function leanAdd(k,v){LEAN.sw.push({k,v});renderLean();if(LEAN.sw.length<3)return;
  const n=deckP.left();if(!n)return;
- if(DEALAI){deckP.setRest(leanSort(deckP.rest()));return}
+ if(DEALAI){deckP.setRest(placeWild(leanSort(deckP.rest())));return}
  const seen=new Set([...deckP.done().map(x=>x.k),...S.short.map(x=>x.k)]);
- deckP.setRest(leanSort(DEALC.filter(c=>!seen.has(c.k))).slice(0,n))}
+ deckP.setRest(placeWild(leanSort(DEALC.filter(c=>!seen.has(c.k))).slice(0,deckP.rest().filter(x=>!x.wild).length)))}
 const LLAB=x=>{const t=x.slice(2);return({g:t.toLowerCase(),m:t,e:'the '+t,c:t,l:'in '+t,d:'films by '+t,r:{short:'under 100 minutes',long:'long films'}[t]})[x[0]]},LORD='gmeclrd',lord=l=>l.sort((a,b)=>LORD.indexOf(a[0])-LORD.indexOf(b[0])).map(LLAB);
 function renderLean(){const el=$('#lean');if(!el)return;if(LEAN.sw.length<3){el.hidden=true;return}
  const w=leanW(),ks=Object.keys(w).filter(x=>x!=='r:mid'),
