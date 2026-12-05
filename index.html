@@ -690,7 +690,8 @@ const deckD=Deck($('#deckD'),{seen:true,
  onEnd(){deckD.show(msg('That\'s the deck',S.sug.length?`${S.sug.length} saved suggestion${S.sug.length>1?'s':''} so far.`:'Nothing caught your eye this round.','<button class="btn red" data-act="ddeal">Deal more</button>'))}});
 async function dDeal(){
  const id=++dealingD,extra=$('#dmood').value.trim(),u=usual();let items=[];
- if(DM!=='friends'&&!AI){deckD.show(msg('Claude suggestions need Claude','They turn on when this page runs inside Claude.',S.friends.length?'<button class="btn red" data-act="dfriends">Show friends\' favourites</button>':''));return}
+ if(DM!=='friends'&&!AI&&!TK){tkAsk();return}
+ if(0){deckD.show(msg('Claude suggestions need Claude','They turn on when this page runs inside Claude.',S.friends.length?'<button class="btn red" data-act="dfriends">Show friends\' favourites</button>':''));return}
  try{
   if(DM==='friends'){
    if(!S.friends.length){deckD.show(msg('No friends yet','Add a friend\'s Letterboxd export in the Together tab, and the films they loved show up here.'));return}
@@ -704,11 +705,11 @@ async function dDeal(){
    items=mixWild(sc.slice(0,15),wild)}
   else{
    const seed=DM==='like'?$('#dseed').value:'';if(DM==='like'&&!seed){deckD.show(msg('No favourites yet','Rate films 4.5\u2605 or more, or like them on Letterboxd, then import again.'));return}
-   deckD.show(busyMsg(seed?`Claude is finding films like ${esc(S.films[seed].n)}…`:'Claude is thinking about what you\'d love…'));
-   const r=await aiSuggest(seed,extra);if(id!==dealingD)return;
+   deckD.show(busyMsg(seed?`Finding films like ${esc(S.films[seed].n)}…`:'Finding films you\'d love…'));
+   const r=await tmdbSuggest(seed,extra);if(id!==dealingD)return;
    const sc=r.map(x=>({k:x.k,why:x.why,p:pct(x.k,TM),wild:x.wild,tag:x.wild?['Wildcard',friendTag(x.k)].filter(Boolean).join('|'):friendTag(x.k)}));
-   items=mixWild(sc.filter(x=>!x.wild).sort((a,b)=>b.p-a.p),sc.filter(x=>x.wild));save(true)}
- }catch(e){aiErr(e);if(id===dealingD)deckD.show(msg('Couldn\'t get suggestions','Claude didn\'t answer this time. Try again in a minute.','<button class="btn red" data-act="ddeal">Try again</button>'));return}
+   items=mixWild(sc.filter(x=>!x.wild),sc.filter(x=>x.wild));save(true)}
+ }catch(e){if(e&&e.code==='tmdb_key'){TK='';try{localStorage.removeItem(TK_LS)}catch(x){}if(id===dealingD)tkAsk(1);return}if(id===dealingD)deckD.show(msg('Couldn\'t get suggestions','TMDB didn\'t answer this time. Try again in a minute.','<button class="btn red" data-act="ddeal">Try again</button>'));return}
  if(id!==dealingD)return;
  if(!items.length){deckD.show(msg('Nothing new this time','Everything suggested was already on your lists. Deal again for a fresh batch.','<button class="btn red" data-act="ddeal">Deal again</button>'));return}
  deckD.load(items)}
@@ -719,7 +720,7 @@ function renderDisc(){
  const L=S.sug.filter(x=>S.films[x.k]);$('#sugN').textContent=L.length;
  $('#sugl').innerHTML=L.length?L.map(x=>row(x.k,pct(x.k,TM),x.why).replace(/<span><\/span><\/li>$/,`<button class="x" data-sugrm="${esc(x.k)}" aria-label="Remove ${esc(S.films[x.k].n)}">\u00d7</button></li>`)).join(''):'<li class="empty">Swipe right on a suggestion to keep it here.</li>';
  const thin=!S.sample&&!TM.nl&&TM.nw<=TM.n;
- $('#dnote').textContent=(DM==='friends'?'Films a friend rated 4\u2605 or more, or liked, that you haven\'t seen. ':AI?'Claude suggests films from your ratings, likes and watched films, then Filmder scores each against your taste. ':'Claude suggestions turn on when this page runs inside Claude; friends\' favourites work anywhere. ')+'About one card in ten is a wildcard from outside your usual countries and decades.'+(thin?' Import your Letterboxd export again so suggestions skip everything you\'ve watched.':'');swatches()}
+ $('#dnote').textContent=(DM==='friends'?'Films a friend rated 4\u2605 or more, or liked, that you haven\'t seen. ':AI?'Claude suggests films from your ratings, likes and watched films, then Filmder scores each against your taste. ':'Suggestions come from TMDB\'s recommendations for films you loved, then Filmder scores each against your taste. ')+'About one card in ten is a wildcard from outside your usual countries and decades.'+(thin?' Import your Letterboxd export again so suggestions skip everything you\'ve watched.':'');swatches()}
 
 /* together: you plus any friends who are in tonight */
 let TG=null;
@@ -890,7 +891,7 @@ async function readImg(file){const b=await DK.fs.readFile(file,'base64'),m=sniff
 async function download(url,file){for(let a=0;a<3;a++){await gate(()=>run(['-sL','--max-time','30','-A',UA,'-o',file,url]),1);
  const u=await DK.fs.exists(file)?await readImg(file):'';if(u)return u;await DK.fs.rm(file,{force:true}).catch(()=>{});dnext=Math.max(dnext,Date.now()+5000*(a+1))}return ''}
 function getPoster(k){
- if(PMAP)return Promise.resolve(PMAP[k]?'posters/'+PMAP[k]:'');
+ if(PMAP)return tPoster(k);
  if(!POSTERS||!S.films[k])return Promise.resolve('');if(k in PC)return PC[k];
  return PC[k]=(async()=>{const f=S.films[k],h=fnv(k),file=`${HOME}/${PDIR}/${h}.img`,miss=`${HOME}/${PDIR}/${h}.${TMDB?'miss-t':'miss'}`;
   try{if(await DK.fs.exists(file)){const u=await readImg(file);if(u)return u;await DK.fs.rm(file,{force:true}).catch(()=>{})}
@@ -915,7 +916,7 @@ function drawIcon(){const c=document.createElement('canvas');c.width=c.height=25
 {const lk=document.createElement('link');lk.rel='icon';try{lk.href=drawIcon()}catch(e){};document.head.append(lk)}
 async function posterPanel(){
  const b=$('#pbody');
- if(PMAP){b.innerHTML=`<p>This copy includes posters for ${Object.keys(PMAP).length} films. Films added later show a coloured card.</p>`;return}
+ if(PMAP){b.innerHTML=`<p>This copy includes posters for ${Object.keys(PMAP).length} films.</p>`+tkPanel();return}
  if(POSTERS){const n=S.watch.length;b.innerHTML=`<p>Posters are on. They download as you browse and are kept on this computer, in your home folder under ReelPick, posters.</p>
   <label for="tmdb">TMDB key (optional, finds posters more reliably than Wikipedia)</label><div class="mrow"><input id="tmdb" autocomplete="off" placeholder="Paste a free key from themoviedb.org"><button class="btn ghost" data-act="tmdb">Save key</button></div>
   <div class="srow"><button class="btn red" data-act="pall">Get posters for all ${n} watchlist films</button><button class="btn ghost" data-act="pretry">Try again for missing posters</button></div><p class="hint" id="pstat"></p>`;
@@ -1014,10 +1015,91 @@ addEventListener('hashchange',route);
 const hh=()=>document.documentElement.style.setProperty('--hh',$('header.top').offsetHeight+'px');hh();try{new ResizeObserver(hh).observe($('header.top'))}catch(e){addEventListener('resize',hh)}
 
 S=(()=>{try{const j=JSON.parse(localStorage.getItem(LS));if(j&&j.v===1){if(j.sample){const f=fresh();f.swipes=j.swipes||{};f.short=j.short||[];f.seen=j.seen||[];f.dx=j.dx||{};f.sug=(j.sug||[]).filter(x=>j.films&&j.films[x.k]);f.sug.forEach(x=>{f.films[x.k]=f.films[x.k]||j.films[x.k];if(!f.watch.includes(x.k))f.watch.push(x.k)});return f}return norm(j)}}catch(e){}return fresh()})();
+/* phone copy only: TMDB stands in for Claude in Discover, and fills in missing posters.
+   The key is typed in on the phone and kept in that browser only. */
+const TK_LS='filmder-tmdb-key';let TK='';try{TK=localStorage.getItem(TK_LS)||''}catch(e){}
+const TGID={Action:28,Adventure:12,Animation:16,Comedy:35,Crime:80,Documentary:99,Drama:18,Family:10751,Fantasy:14,History:36,Horror:27,Music:10402,Mystery:9648,Romance:10749,'Sci-Fi':878,Thriller:53,War:10752,Western:37};
+const TMOOD={Comedy:'funny',Horror:'scary',Thriller:'tense',Romance:'romantic',Family:'cosy',Adventure:'epic',War:'epic',Crime:'dark',Mystery:'mind-bending'};
+const TCN=['JP','KR','FR','IT','IR','MX','BR','AR','SE','DK','DE','ES','IN','TW','HK','RO','PL','HU','TR','CN','BE','GR','CL','PH','TH','IL','FI','NO','CZ','PT'];
+let RN=null,LNM=null;try{RN=new Intl.DisplayNames(['en'],{type:'region'});LNM=new Intl.DisplayNames(['en'],{type:'language'})}catch(e){}
+const cName=c=>{const n=(RN&&c&&RN.of(c))||'';return{'United States':'USA','United Kingdom':'UK'}[n]||n};
+const tPath=p=>typeof p==='string'&&/^\/[\w.-]+$/.test(p)?p:'';
+let tBusy=0;const tQ=[];
+async function tget(path,q){
+ if(tBusy>=8)await new Promise(r=>tQ.push(r));tBusy++;
+ try{const v3=/^[0-9a-f]{32}$/i.test(TK);
+  const r=await fetch(`https://api.themoviedb.org/3/${path}?${q||''}${v3?'&api_key='+encodeURIComponent(TK):''}`,v3?{}:{headers:{Authorization:'Bearer '+TK}});
+  if(r.status===401){const e=new Error('bad key');e.code='tmdb_key';throw e}
+  if(!r.ok)throw new Error('tmdb '+r.status);return await r.json()}
+ finally{tBusy--;const n=tQ.shift();if(n)n()}}
+async function tpool(a,fn){return Promise.all(a.map(x=>fn(x).catch(e=>{if(e&&e.code==='tmdb_key')throw e;return null})))}
+async function tmdbId(k){const f=S.films[k];if(!f)return 0;if('tm' in f)return f.tm;
+ const y=parseInt(f.y)||0,q='query='+encodeURIComponent(f.n);
+ let j=await tget('search/movie',q+(y?'&primary_release_year='+y:'')),m=(j.results||[])[0];
+ if(!m&&y){j=await tget('search/movie',q);m=(j.results||[]).find(r=>Math.abs((parseInt(r.release_date)||0)-y)<=1)}
+ f.tm=m?m.id:0;if(m&&tPath(m.poster_path))f.pu=m.poster_path;return f.tm}
+function tAdd(r){const k=addFilm({n:r.title,y:(r.release_date||'').slice(0,4)}),f=S.films[k];
+ f.tm=r.id;if(!f.u)f.u='https://letterboxd.com/tmdb/'+r.id+'/';if(tPath(r.poster_path))f.pu=r.poster_path;return k}
+async function tDetails(k){const f=S.films[k];if(!f||(f.ok&&f.l!=null&&f.pu))return;
+ const j=await tget('movie/'+f.tm,'append_to_response=credits');if(tPath(j.poster_path))f.pu=j.poster_path;if(f.ok&&f.l!=null)return;
+ const g=(j.genres||[]).map(x=>x.name==='Science Fiction'?'Sci-Fi':x.name).filter(x=>GEN.includes(x));
+ const pc=(j.production_countries||[])[0],tl=String(j.tagline||'').trim()||String(j.overview||'').split(/(?<=[.!?])\s/)[0]||'';
+ details(f,{g,m:[...new Set(g.map(x=>TMOOD[x]).filter(Boolean))],rt:j.runtime,
+  d:((j.credits&&j.credits.crew)||[]).filter(c=>c.job==='Director').map(c=>c.name).slice(0,2).join(', '),
+  c:pc?cName(pc.iso_3166_1)||pc.name:'',l:(LNM&&j.original_language&&LNM.of(j.original_language))||'',t:tl.length>110?tl.slice(0,107)+'…':tl})}
+const tOk=(r,idx,today)=>r&&r.id&&r.title&&r.release_date&&r.release_date<=today&&(r.vote_count||0)>=20&&!r.adult
+ &&!isKnown(idx,r.title,parseInt(r.release_date))&&!(r.original_title&&isKnown(idx,r.original_title,parseInt(r.release_date)));
+function tWhy(k,from){const f=S.films[k],nm=from.filter(x=>S.films[x]).slice(0,2).map(x=>S.films[x].n);
+ let w=nm.length?`Because you loved ${nm.join(' and ')}`:'';const d=(f.d||'').split(', ').find(x=>(TM.W['d:'+x]||0)>0);
+ if(d)w=w?`${w}, by ${d}`:`By ${d}, a director you rate highly`;return w.slice(0,120)}
+/* wildcards: highly rated films in a genre you love, from a country or decade you rarely watch */
+async function tWild(idx,skip,u,today,n){
+ const gs=Object.keys(TGID).filter(g=>(TM.W['g:'+g]||0)>0).sort((a,b)=>TM.W['g:'+b]-TM.W['g:'+a]).slice(0,4);if(!gs.length||u.n<15)return[];
+ const decs=['1940s','1950s','1960s','1970s','1980s','1990s','2000s','2010s'].filter(d=>!u.e.includes(d)),cs=TCN.filter(c=>!u.c.includes(cName(c)));
+ const out=[];
+ for(let t=0;t<3&&out.length<n;t++){
+  const g=gs[Math.random()*gs.length|0],byDec=decs.length&&(!cs.length||Math.random()<.4),d=byDec?parseInt(decs[Math.random()*decs.length|0]):0,c=byDec?'':cs[Math.random()*cs.length|0];
+  if(!d&&!c)break;
+  const j=await tget('discover/movie',`with_genres=${TGID[g]}&sort_by=vote_average.desc&vote_count.gte=${c?60:150}&include_adult=false&page=${1+(Math.random()*2|0)}`+
+   (d?`&primary_release_date.gte=${d}-01-01&primary_release_date.lte=${d+9}-12-31`:`&with_origin_country=${c}`));
+  const rs=shuffle((j.results||[]).filter(r=>tOk(r,idx,today))).slice(0,6).map(tAdd).filter(k=>!skip.has(k)&&!out.some(o=>o.k===k));
+  await tpool(rs,tDetails);
+  for(const k of rs){const why=wildLocal(S.films[k],u);if(why&&out.length<n)out.push({k,why,wild:true})}}
+ return out}
+async function tmdbSuggest(seed,extra){
+ const idx=knownIdx(),skip=new Set([...S.sug.map(x=>x.k),...Object.keys(S.dx)]),today=new Date().toISOString().slice(0,10),u=usual();
+ const ss=seed?[seed]:shuffle(seeds().slice(0,80)).slice(0,10);
+ const ids=await tpool(ss,tmdbId),src=ss.map((k,i)=>({k,id:ids[i]})).filter(x=>x.id);
+ if(!src.length)return[];
+ const pages=seed?[['recommendations',1],['recommendations',2],['similar',1]]:[['recommendations',1]];
+ const lists=await tpool(src.flatMap(x=>pages.map(([p,n])=>({...x,p,n}))),async x=>({k:x.k,w:x.p==='similar'?.5:1,off:(x.n-1)*20,rs:(await tget(`movie/${x.id}/${x.p}`,'page='+x.n)).results||[]}));
+ const sc=new Map();
+ for(const L of lists){if(!L)continue;L.rs.forEach((r,i)=>{if(!tOk(r,idx,today))return;let e=sc.get(r.id);if(!e)sc.set(r.id,e={r,s:0,from:[]});
+  e.s+=L.w*(1-(i+L.off)/60);if(!e.from.includes(L.k))e.from.push(L.k)})}
+ let cand=[...sc.values()].sort((a,b)=>b.s-a.s).slice(0,40).map(e=>({...e,k:tAdd(e.r)})).filter(e=>!skip.has(e.k));
+ const [,wild]=await Promise.all([tpool(cand,e=>tDetails(e.k)),tWild(idx,new Set([...skip,...cand.map(e=>e.k)]),u,today,seed?2:3).catch(e=>{if(e&&e.code==='tmdb_key')throw e;return[]})]);
+ const lf=moodFilter(extra||'',cand);if(lf.active)cand=lf.list;
+ const top=Math.max(...cand.map(e=>e.s),1);
+ const main=cand.map(e=>({k:e.k,why:tWhy(e.k,e.from),wild:false,o:pct(e.k,TM)+30*e.s/top})).sort((a,b)=>b.o-a.o).slice(0,seed?14:22);
+ const w=lf.active?moodFilter(extra,wild).list:wild;
+ return[...main,...w]}
+/* posters: the bundled ones first, then TMDB for anything added later */
+const tImg=p=>'https://image.tmdb.org/t/p/w342'+p;
+function tPoster(k){const f=S.films[k];if(!f)return Promise.resolve('');if(PMAP[k])return Promise.resolve('posters/'+PMAP[k]);
+ if(f.pu)return Promise.resolve(tImg(f.pu));if(!TK||f.tm===0)return Promise.resolve('');if(k in PC)return PC[k];
+ return PC[k]=tmdbId(k).then(()=>{save(true);return f.pu?tImg(f.pu):''},()=>{delete PC[k];return ''}).then(u=>(PV[k]=u))}
+function tkAsk(bad){deckD.show(msg(bad?'That key didn\'t work':'Add a TMDB key',
+ `${bad?'TMDB turned that key down. ':''}On the phone, "For you" and "Because you liked" come from TMDB (themoviedb.org). Make a free account there, open Settings, then API, and paste your API key here. It stays on this phone.`,
+ '<div class="mrow"><input id="tkin" autocomplete="off" placeholder="Paste your TMDB API key"><button class="btn red" data-act="tksave">Save and deal</button></div>'))}
+function tkPanel(){return TK?'<p>TMDB key saved on this phone. It finds suggestions and posters for films added later. <button class="btn ghost" data-act="tkdel">Remove key</button></p>':'<p>Add a TMDB key in Discover to get posters for films added later.</p>'}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act="tksave"],[data-act="tkdel"]');if(!a)return;
+ if(a.dataset.act==='tkdel'){TK='';try{localStorage.removeItem(TK_LS)}catch(x){}posterPanel();return}
+ const v=($('#tkin')||{}).value?.trim()||'';if(!/^[\w.-]{20,400}$/.test(v)){$('#tkin').focus();return}
+ TK=v;try{localStorage.setItem(TK_LS,v)}catch(x){}for(const k in PC)if(!PV[k])delete PC[k];$$('.card').forEach(el=>posterOn(el,el.dataset.k));posterPanel();dDeal()});
+
 retaste();route();renderAll();deal();posterPanel();
 if(!(window.claude&&window.claude.use)){
- $$('#dmodes [data-dm="you"],#dmodes [data-dm="like"]').forEach(b=>b.remove());setDM('friends',false);
- setTimeout(()=>deckD.show(msg('Films your friends loved','The ones you haven\'t seen yet. Add a wish above if you like, then deal.','<button class="btn red" data-act="ddeal">Deal suggestions</button>')));
+ if(!TK){setDM('friends',false);setTimeout(()=>deckD.show(msg('Films your friends loved','The ones you haven\'t seen yet. For "For you" and "Because you liked", add a free TMDB key: pick either one and deal.','<button class="btn red" data-act="ddeal">Deal suggestions</button>')))}
  fetch('posters.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;PMAP=m;POSTERS=true;$$('.card').forEach(el=>posterOn(el,el.dataset.k));swatches();posterPanel()}).catch(()=>{});
  fetch('data.json').then(r=>r.ok?r.json():null).then(d=>{if(!d)return;let cur=null;try{cur=JSON.parse(localStorage.getItem(LS))}catch(e){}
   if(cur&&!cur.sample&&cur.bundled===d.bundled)return;S=norm(d);retaste();renderAll();deal();save()}).catch(()=>{})}
