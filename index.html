@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Filmder</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Limelight&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE a night at an old picture palace: warm, a little worn, friendly
+   IDEA the lights go down: red velvet seats, a neon name, a lit marquee letter board, film strips and ticket stubs
+   PICTURE the swipe deck: each card is a frame of film, sprocket holes down both sides, match score on a gold seal
+   COLOUR auditorium black-brown, velvet red, tungsten gold, marquee cream; gold for yes, red for no
+   TYPE Limelight for the neon name, Anton for marquee letters and poster titles, DM Sans for everything else
+   LAYOUT laptop: neon header with marquee tabs, mood bar, deck left and shortlist right; phone: mood, deck, buttons, shortlist */
+:root{color-scheme:dark;--bg:#120806;--ink:#f4e6cc;--mute:#bfa38a;--line:#43251d;--panel:#1f0d0b;--red:#c9262e;--redt:#ff7468;--velvet:#7c1016;--gold:#eab04a;--cream:#f7e8c6;--yes:#eab04a;--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .85 0 0 0 0 .6 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:radial-gradient(120% 60% at 50% 0,#3a1410 0,transparent 60%),radial-gradient(90% 50% at 50% 115%,#4a0d10 0,transparent 70%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip;min-height:100svh}
+body::after{content:"";position:fixed;inset:0;background:var(--grain);opacity:.09;pointer-events:none;z-index:50;mix-blend-mode:overlay}
+.wrap{max-width:1180px;margin-inline:auto;padding-inline:max(4vw,16px)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+a{color:var(--gold)}
+/* header: a velvet curtain with the neon name and lit marquee tabs */
+.top{position:relative;color:var(--ink);background:linear-gradient(180deg,rgb(0 0 0/.55),rgb(0 0 0/.15) 40%,rgb(0 0 0/.6)),repeating-linear-gradient(90deg,#4d080c 0,#8a1419 26px,#a81d22 34px,#6e0d12 52px,#4d080c 64px);box-shadow:0 10px 30px -10px #000}
+.top::before{content:"";position:absolute;inset:auto 0 0;height:34px;background:radial-gradient(60% 100% at 50% 0,rgb(0 0 0/.35),transparent);pointer-events:none}
+.top::after{content:"";display:block;height:14px;background:radial-gradient(circle,#fff3cf 2.4px,#ffcf6e 3.4px,rgb(255 190 80/.35) 5px,transparent 6px) 0 50%/24px 14px repeat-x,#1a0705;position:relative}
+.hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 28px;padding-block:24px 18px;position:relative}
+.brand{display:flex;flex-direction:column;align-items:flex-start}
+.brand small{font:400 13px/1 Anton,Impact,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);opacity:.9;margin-bottom:6px}
+h1{font:400 clamp(44px,7vw,68px)/1 Limelight,Anton,serif;letter-spacing:.04em;margin:0;color:#ffe9e4;text-shadow:0 0 2px #fff,0 0 8px #ff3b3b,0 0 18px #ff2a2a,0 0 38px #d10f1b,0 0 70px rgb(209 15 27/.6)}
+#src{margin:6px 0 0;color:var(--cream);opacity:.85;font-size:15px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:linear-gradient(#211008,#120805);border-radius:10px;box-shadow:inset 0 0 0 2px #3b2414,0 0 0 1px #000,0 8px 24px -8px #000}
+.tabs a{color:#2a1608;text-decoration:none;font:400 17px/1 Anton,Impact,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:9px 16px;border-radius:4px;background:repeating-linear-gradient(180deg,transparent 0 9px,rgb(80 50 20/.12) 9px 10px),linear-gradient(#fff6dd,#f1dca8);box-shadow:inset 0 0 12px rgb(255 200 110/.6);min-height:44px;display:inline-flex;align-items:center;opacity:.72;transition:opacity .15s}
+.tabs a:hover{opacity:.9}
+.tabs a[aria-current]{color:#a8121b;opacity:1;box-shadow:inset 0 0 12px rgb(255 200 110/.8),0 0 18px rgb(255 205 120/.55)}
+.note{margin:0;padding-block:0 12px;font-size:15px;color:var(--cream);position:relative}
+.nudge{margin-bottom:14px;background:var(--cream);color:#7c1016;border-color:var(--cream)}
+main{padding-block:30px 70px}
+h2{font-size:22px;line-height:1.2;margin:0 0 12px;color:var(--cream)}
+h2.big{font:400 clamp(30px,4.6vw,44px)/1.05 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em;text-wrap:balance}
+h3{font-size:17px;margin:0 0 10px;color:var(--cream)}
+.hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+.c{text-align:center}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input:not([type=file]),select{width:100%;min-height:48px;padding:10px 14px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:#0c0504}
+input::placeholder{color:#8d7360}
+input:focus,select:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px rgb(234 176 74/.2)}
+.btn{min-height:48px;padding:10px 20px;border-radius:10px;border:1.5px solid var(--line);background:#1a0a08;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+.btn.red{background:linear-gradient(180deg,#d63a3a,#9c1219);border-color:#e0b062;color:#fff4dc;box-shadow:inset 0 1px 0 rgb(255 255 255/.18),0 6px 16px -8px #c9262e}
+.btn.red:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost:hover{border-color:var(--gold)}
+.moodf label{font:400 clamp(26px,3.6vw,34px)/1.1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em;margin:0 0 12px;color:var(--cream)}
+.mrow{display:flex;gap:10px}
+.mrow input{flex:1}
+.mrow select{width:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.presets{margin-top:10px}
+.presets button{min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid #5a3322;background:rgb(234 176 74/.06);cursor:pointer;font-size:15px;color:var(--cream)}
+.presets button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2e1a02;font-weight:700}
+.dseed{margin-top:10px}.dseed select{flex:1;min-width:0}
+.presets button:hover{border-color:var(--gold);background:rgb(234 176 74/.14)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:28px 40px;margin-top:28px;align-items:start}
+/* a pool of projector light behind the deck */
+.deck{position:relative;width:min(100%,380px);height:clamp(470px,66svh,560px);margin-inline:auto}
+.deck::before{content:"";position:absolute;inset:-12% -30%;background:radial-gradient(closest-side,rgb(255 196 110/.16),transparent);pointer-events:none}
+/* each card is a frame of film: sprocket strips down both sides */
+.card{--sp:16px;position:absolute;inset:0;border-radius:6px;overflow:hidden;color:#fff;background:linear-gradient(165deg,hsl(calc(var(--h) * .12 - 10) 60% 36%),hsl(calc(var(--h) * .1 + 4) 55% 9%) 74%);box-shadow:0 0 0 1px #000,0 22px 40px -16px #000;display:grid;grid-template-rows:auto minmax(0,1fr) auto;touch-action:none;user-select:none;cursor:grab;transition:transform .3s ease,opacity .3s;z-index:calc(5 - var(--d));transform:translateY(calc(var(--d) * 14px)) scale(calc(1 - var(--d) * .045))}
+.card:not(.front){pointer-events:none}
+.card.front:active{cursor:grabbing}
+.card::before{content:"";position:absolute;inset:0;background:var(--grain);opacity:.35;mix-blend-mode:overlay;pointer-events:none}
+.card::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;background:linear-gradient(90deg,#0b0503 3px,transparent 3px 13px,#0b0503 13px var(--sp),transparent var(--sp) calc(100% - var(--sp)),#0b0503 calc(100% - var(--sp)) calc(100% - 13px),transparent calc(100% - 13px) calc(100% - 3px),#0b0503 calc(100% - 3px)),repeating-linear-gradient(180deg,#0b0503 0 6px,#f3cf8a 6px 13px,#0b0503 13px 20px) 0 0/var(--sp) 100% no-repeat,repeating-linear-gradient(180deg,#0b0503 0 6px,#f3cf8a 6px 13px,#0b0503 13px 20px) 100% 0/var(--sp) 100% no-repeat;-webkit-mask:linear-gradient(90deg,#000 var(--sp),transparent var(--sp) calc(100% - var(--sp)),#000 calc(100% - var(--sp)));mask:linear-gradient(90deg,#000 var(--sp),transparent var(--sp) calc(100% - var(--sp)),#000 calc(100% - var(--sp)))}
+.sun{position:absolute;width:68%;aspect-ratio:1;border-radius:50%;right:-12%;top:9%;background:radial-gradient(circle at 40% 40%,#fff1c9,hsl(calc(var(--h) * .07 + 18) 92% 62%) 45%,hsl(calc(var(--h) * .07 + 2) 85% 45%));opacity:.85;box-shadow:0 0 60px hsl(calc(var(--h) * .07 + 18) 92% 55%/.45)}
+.sun::after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-linear-gradient(0deg,transparent 0 9px,hsl(calc(var(--h) * .1 + 4) 55% 9%/.6) 9px 13px);clip-path:inset(55% 0 0 0)}
+.ctop{position:relative;display:flex;justify-content:space-between;padding:16px 28px 0;font-weight:700;font-size:15px}
+.cmid{position:relative;align-self:end;padding:0 28px 12px}
+.cmid h3{font:400 40px/1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.01em;margin:0;color:#fff7e6;text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 2px 14px rgb(0 0 0/.5)}
+.dir{margin:6px 0 0;font-size:15px;opacity:.9}
+.orig{margin:2px 0 0;font-size:14px;font-weight:700;opacity:.9}
+.cinfo{position:relative;background:rgb(10 3 2/.5);padding:12px 28px 16px}
+.cinfo .chips span{font-size:13px;padding:2px 9px;border-radius:999px;background:rgb(255 236 200/.14)}
+.cinfo .chips .m{background:none;border:1px solid rgb(255 236 200/.4)}
+.cinfo .chips .both{background:var(--cream);color:#8a1016;font-weight:700}
+.cinfo .chips .seen{background:var(--gold);color:#2e1a02;font-weight:700}
+.hook{margin:8px 0 0;font-size:15px;line-height:1.4}
+.why{margin:8px 0 0;font-size:14px;line-height:1.4;color:#ffd98e}
+/* the match score: a gold seal */
+.match{position:absolute;top:48px;left:26px;width:68px;height:68px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7a8,#e9a93b 60%,#b9781d);color:#5a0a0f;display:grid;place-content:center;text-align:center;font-size:12px;font-weight:700;line-height:1.05;box-shadow:0 0 0 3px rgb(0 0 0/.35),inset 0 0 0 2px rgb(255 245 210/.6),0 6px 14px rgb(0 0 0/.4)}
+.match b{font:400 23px/1 Anton,Impact,sans-serif}
+.stamp{position:absolute;top:38%;padding:2px 12px;border:4px solid;border-radius:6px;font:400 38px/1.1 Anton,Impact,sans-serif;text-transform:uppercase;pointer-events:none;background:rgb(0 0 0/.35)}
+.sy{left:30px;color:var(--gold);transform:rotate(-12deg);opacity:var(--oy,0)}
+.sn{right:30px;color:var(--redt);transform:rotate(12deg);opacity:var(--on,0)}
+.sv{left:50%;translate:-50% 0;color:var(--cream);opacity:var(--os,0)}
+.ctrl{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:24px;position:relative}
+.cb{width:66px;height:66px;border-radius:50%;border:2px solid var(--line);background:#1a0a08;display:grid;place-items:center;cursor:pointer;transition:transform .15s,box-shadow .15s;color:var(--ink)}
+.cb:active{transform:scale(.92)}
+.cb svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.cb.no{color:var(--redt);border-color:var(--red)}
+.cb.no:hover{box-shadow:0 0 18px rgb(201 38 46/.5)}
+.cb.yes{background:radial-gradient(circle at 35% 30%,#ffe7a8,#e9a93b 60%,#b9781d);border-color:#ffe2a0;color:#5a0a0f}
+.cb.yes:hover{box-shadow:0 0 22px rgb(234 176 74/.6)}
+.cb.yes svg{fill:#7c1016;stroke:#7c1016}
+.cb.seen{width:50px;height:50px;color:var(--mute)}
+.cb.seen svg{width:22px;height:22px}
+.cb:disabled{opacity:.35}
+.msg{position:absolute;inset:0;border:2px dashed #5a3322;border-radius:8px;display:grid;place-content:center;gap:12px;text-align:center;padding:24px;background:rgb(15 6 4/.6)}
+.msg p{margin:0}
+.msg b{font:400 30px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:var(--cream)}
+.spinner{width:38px;height:38px;margin:auto;border-radius:50%;border:4px dotted var(--gold);animation:sp 1.6s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+/* panels: red velvet, like the seats */
+.side,.panel{background:radial-gradient(130% 90% at 30% 0,rgb(140 20 26/.32),transparent 70%),linear-gradient(180deg,#260e0c,#1a0a08);border:1px solid #4a271c;border-radius:14px;padding:20px;box-shadow:inset 0 1px 0 rgb(255 220 170/.06),0 18px 40px -24px #000}
+.cnt{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--red);color:#fff4dc;font-size:14px;vertical-align:2px;margin-left:4px}
+/* shortlist rows are ticket stubs */
+.short{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.short li{--bgt:#f5e4bf;display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 10px 8px 14px;border-radius:6px;background:radial-gradient(circle at 0 50%,transparent 7px,var(--bgt) 7.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 7px,var(--bgt) 7.5px) right/51% 100% no-repeat;color:#2a1208;cursor:pointer;transition:filter .15s,outline-color .15s;outline:3px solid transparent;outline-offset:2px}
+.short li:hover{filter:brightness(1.05)}
+.short li.hot{outline-color:var(--gold)}
+.short li.empty{display:block;cursor:default;color:var(--mute);background:none;border:1.5px dashed #5a3322;padding:16px;font-size:15px}
+.sw{width:42px;height:58px;border-radius:3px;background:linear-gradient(165deg,hsl(calc(var(--h) * .12 - 10) 60% 38%),hsl(calc(var(--h) * .1 + 4) 55% 12%));position:relative;overflow:hidden;box-shadow:0 0 0 1px rgb(0 0 0/.3)}
+.sw::after{content:"";position:absolute;width:30px;height:30px;border-radius:50%;right:-9px;top:6px;background:hsl(calc(var(--h) * .07 + 18) 92% 62%)}
+.short b{font-weight:700}
+.yr{color:#7a5a44;font-size:14px}
+.short small{display:block;color:#6e4e3a;font-size:13px;line-height:1.35}
+.short small.w{color:#2a1208}
+.pc{font:400 20px/1 Anton,Impact,sans-serif;color:#a8121b;white-space:nowrap;padding-left:10px;border-left:2px dashed rgb(120 70 40/.4)}
+.x{width:32px;height:32px;border-radius:50%;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;line-height:1}
+.short .x{color:#7a5a44}
+.x:hover,.short .x:hover{color:var(--redt)}
+.short .x:hover{color:#a8121b}
+.srow{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.srow .red{flex:1}
+.tgrid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:28px 40px;align-items:start}
+.lead{margin:0 0 4px}
+.both span{font-size:13px;padding:3px 10px;border-radius:999px;background:#0c0504;border:1px solid var(--line)}
+.both{margin-top:8px}
+.flist{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:8px}
+.flist li{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:8px 10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgb(10 4 3/.55)}
+.flist li.off{opacity:.55}
+.flist input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold);margin:0}
+.flist .fnm{min-height:40px;padding:6px 10px;font-weight:700}
+.flist .me{font-weight:700;padding-left:10px}
+.flist small{grid-column:2/-1;color:var(--mute);font-size:13px;margin-top:-4px}
+.flist .up{min-height:40px;padding:6px 12px;font-size:14px;position:relative}
+.flist .up input{position:absolute;width:1px;height:1px;opacity:0}
+.flist .x.arm{width:auto;font-size:14px;color:var(--redt);font-weight:700}
+.gtaste{margin-top:18px}
+.gtaste h3{margin-bottom:8px}
+.gtaste .bar{grid-template-columns:7.5em minmax(0,1fr) 4.2em}
+.turn{font:400 26px/1.1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.03em;text-align:center;margin:0 0 16px;text-wrap:balance;color:var(--gold);text-shadow:0 0 16px rgb(234 176 74/.35)}
+.tres h3{font:400 26px/1.1 Anton,Impact,sans-serif;text-transform:uppercase;margin:0 0 12px}
+.tres .short{margin-bottom:18px}
+.tcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin:20px 0 18px}
+.bars{display:grid;gap:7px}
+.most{margin-top:20px}
+.bars.most{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:7px 28px;margin-top:10px}
+.tr.cnt::after{display:none}
+.tr i.w{background:linear-gradient(90deg,#9c1219,var(--red));left:0}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px}
+.bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr{position:relative;height:14px;border-radius:3px;background:#0c0504;border:1px solid var(--line)}
+.tr::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1.5px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:2px}
+.tr i.p{background:linear-gradient(90deg,#c58a2c,var(--gold))}.tr i.n{background:var(--red)}
+.bv{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+.igrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:28px 44px;align-items:start}
+.steps{padding-left:22px;margin:0}
+.steps li{margin-bottom:10px}
+.steps li::marker{color:var(--gold);font-weight:700}
+.drop{display:grid;place-items:center;text-align:center;gap:4px;min-height:170px;border:2.5px dashed var(--gold);border-radius:12px;background:rgb(234 176 74/.05);cursor:pointer;margin:0;padding:20px;font-weight:400}
+.drop b{font:400 26px/1.1 Anton,Impact,sans-serif;text-transform:uppercase;color:var(--gold)}
+.drop span{color:var(--mute);font-size:14px}
+.drop.sm{min-height:0;padding:14px;font-weight:600;border-width:2px;margin-top:14px}
+.drop.over{background:rgb(234 176 74/.14)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.prog{height:10px;border-radius:999px;background:#0c0504;border:1px solid var(--line);overflow:hidden;margin-top:16px}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--gold));transition:width .3s}
+.modal{position:fixed;inset:0;background:rgb(8 2 1/.78);display:grid;place-items:center;padding:16px;z-index:20}
+.modal[hidden]{display:none}
+.mbox{background:radial-gradient(120% 70% at 50% 0,#4a1210,transparent 70%),#170907;border:1px solid #4a271c;border-radius:18px;padding:22px;width:min(100%,420px);max-height:100%;overflow:auto;box-shadow:0 30px 80px -20px #000}
+.mbox h2{font:400 28px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;text-align:center;color:var(--gold);text-shadow:0 0 16px rgb(234 176 74/.4)}
+.mcard{position:relative;height:430px}
+.mcard .card{cursor:default;transform:none}
+.mact{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.mact>*{flex:1}
+.pbox{margin:20px 0 4px}
+.pbox p{margin:0 0 10px}
+.pimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;filter:sepia(.12) saturate(1.05)}
+.card>.ctop,.card>.cmid,.card>.cinfo{z-index:2}
+.card::before{z-index:1}
+.match,.stamp{z-index:3}
+.card.hasimg .sun{display:none}
+.card.hasimg::before{background:linear-gradient(180deg,rgb(10 3 2/.5),transparent 22%,transparent 42%,rgb(10 3 2/.9) 72%);opacity:1;mix-blend-mode:normal}
+.card.hasimg .cmid h3{font-size:26px!important}
+.card.hasimg .cinfo{background:rgb(10 3 2/.6)}
+.sw.img{background-size:cover;background-position:center}
+.sw.img::after{display:none}
+/* photographs: the curtain, the seats, popcorn, reels, the marquee */
+.top{background:linear-gradient(180deg,rgb(10 2 2/.3),rgb(10 2 2/.05) 45%,rgb(10 2 2/.5)),url(img/curtain.jpg) 50% 30%/cover no-repeat,#6e0d12;background-blend-mode:normal}
+.card .ctop{text-shadow:0 1px 6px rgb(0 0 0/.7)}
+.ph{height:130px;margin:-20px -20px 18px;border-radius:13px 13px 0 0;background:linear-gradient(180deg,transparent 40%,#230d0b),var(--ph) var(--pp,center)/cover;border-bottom:1px solid #4a271c}
+.mbox .ph{margin:-22px -22px 16px;height:150px;border-radius:17px 17px 0 0;background:linear-gradient(180deg,transparent 50%,#170907),var(--ph) var(--pp,center)/cover}
+.hero{min-height:190px;display:flex;align-items:flex-end;padding:22px 24px;margin-bottom:14px;border-radius:14px;border:1px solid #4a271c;background:linear-gradient(90deg,rgb(14 5 3/.92) 0,rgb(14 5 3/.55) 55%,rgb(14 5 3/.15)),var(--ph) center/cover;box-shadow:0 18px 40px -24px #000}
+.hero h2.big{margin:0;max-width:22ch;text-shadow:0 2px 18px rgb(0 0 0/.8)}
+.msg{background:linear-gradient(rgb(15 6 4/.8),rgb(15 6 4/.9)),url(img/sleep.jpg) center/cover}
+.seats{height:clamp(140px,22vw,240px);background:linear-gradient(180deg,var(--bg),rgb(18 8 6/.2) 55%,rgb(18 8 6/.5)),url(img/floor.jpg) 50% 20%/cover;margin-top:-30px}
+@media(max-width:520px){.hero{min-height:150px;padding:16px}.ph{height:110px}}
+/* each section has its own photograph behind it, dimmed like a theatre */
+.backdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 80% at 50% 30%,rgb(18 8 6/.3),rgb(18 8 6/.72)),linear-gradient(rgb(18 8 6/.1),rgb(18 8 6/.45)),var(--bgi,none) var(--bgp,center)/cover no-repeat;transition:background-image .3s}
+body:has(#v-tonight:not([hidden])) .backdrop{--bgi:url(img/bg-tonight.jpg);filter:brightness(1.35);background-size:auto,auto,max(100vw,calc(100vh - var(--hh,200px))) auto;background-position:0 0,0 0,50% var(--hh,200px)}
+body:has(#v-discover:not([hidden])) .backdrop{--bgi:url(img/bg-discover.jpg);--bgp:50% 88%;filter:brightness(1.7)}
+@media(min-width:881px){body:has(#v-discover:not([hidden])) .backdrop{background-size:auto,auto,100% auto;background-position:0 0,0 0,50% calc(70vh - 112vw)}}
+body:has(#v-together:not([hidden])) .backdrop{--bgi:url(img/bg-together.jpg);--bgp:50% 50%}
+body:has(#v-taste:not([hidden])) .backdrop{--bgi:url(img/bg-taste.jpg);--bgp:50% 45%}
+body:has(#v-import:not([hidden])) .backdrop{--bgi:url(img/bg-import.jpg);--bgp:50% 40%;filter:brightness(1.3)}
+.seats{background:linear-gradient(180deg,rgb(18 8 6/.95),rgb(18 8 6/.25) 35%,rgb(18 8 6/.15)),url(img/floor.jpg) 50% 0/cover no-repeat,#111;border-top:0}
+@media(max-width:880px){.stage,.tgrid,.igrid{grid-template-columns:minmax(0,1fr)}.tcols{grid-template-columns:minmax(0,1fr)}.side{max-width:520px;width:100%;margin-inline:auto}}
+@media(max-width:520px){.mrow{flex-wrap:wrap}.mrow input{flex-basis:100%}.mrow .btn{flex:1}.hd{padding-block:18px 12px}.tabs a{padding:8px 10px;font-size:15px}.cmid h3{font-size:34px}.bar{grid-template-columns:7em minmax(0,1fr) 3.8em}.card{--sp:13px}.ctop,.cmid,.cinfo{padding-inline:22px}.match{left:20px}}
+@media(prefers-reduced-motion:reduce){.card,.cb,.prog i{transition:none}.spinner{animation-duration:4s}}
+</style></head><body>
+<div class="backdrop" aria-hidden="true"></div>
+<header class="top">
+ <div class="wrap hd">
+  <div class="brand"><small>Now showing</small><h1>Filmder</h1><p id="src">Sample watchlist</p></div>
+  <nav class="tabs" aria-label="Sections"><a href="#tonight">Tonight</a><a href="#together">Together</a><a href="#discover">Discover</a><a href="#taste">Your taste</a><a href="#import">Import</a></nav>
+ </div>
+ <p id="note" class="wrap note" hidden></p>
+ <div class="wrap"><button id="nudge" class="btn ghost nudge" hidden></button></div>
+</header>
+<main>
+<section id="v-tonight" class="view wrap">
+ <form id="moodf" class="moodf">
+  <label for="mood">What are you in the mood for?</label>
+  <div class="mrow"><input id="mood" autocomplete="off" placeholder="Something cosy and funny, under 2 hours"><button class="btn red" id="deal">Deal films</button></div>
+  <div class="chips presets" id="presets"><button type="button" data-m="Light and funny, nothing heavy">Light and funny</button><button type="button" data-m="Tense, keep me on the edge of my seat">Edge of my seat</button><button type="button" data-m="Something that will make me cry">A good cry</button><button type="button" data-m="Mind-bending, makes me think">Mind-bending</button><button type="button" data-m="Something short, under 100 minutes">Under 100 min</button><button type="button" data-m="">Surprise me</button></div>
+  <p class="hint" id="aiNote"></p>
+ </form>
+ <div class="stage">
+  <div>
+   <div class="deck" id="deckP"></div>
+   <div class="ctrl">
+    <button class="cb no" id="pNo" aria-label="Not tonight" title="Not tonight"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="cb seen" id="pSeen" aria-label="Already seen it" title="Already seen it"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button class="cb yes" id="pYes" aria-label="Add to shortlist" title="Add to shortlist"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg></button>
+   </div>
+   <p class="hint c">Drag right for yes, left for not tonight, up if you've seen it. Arrow keys work too.</p>
+  </div>
+  <aside class="side"><div class="ph" style="--ph:url(img/popcorn.jpg);--pp:50% 45%"></div>
+   <h2>Tonight's shortlist <span id="shortN" class="cnt">0</span></h2>
+   <ol id="short" class="short"></ol>
+   <div class="srow"><button class="btn red" id="spin">Pick one for me</button><button class="btn ghost" id="clearShort">Clear</button></div>
+  </aside>
+ </div>
+</section>
+
+<section id="v-discover" class="view wrap" hidden>
+ <form id="discf" class="moodf">
+  <label for="dmood">Films you haven't seen and that aren't on your watchlist</label>
+  <div class="chips presets" id="dmodes" role="group" aria-label="Where suggestions come from"><button type="button" data-dm="you" aria-pressed="true">For you</button><button type="button" data-dm="like" aria-pressed="false">Because you liked&hellip;</button><button type="button" data-dm="friends" aria-pressed="false">Friends' favourites</button></div>
+  <div class="mrow dseed" id="dseedRow" hidden><select id="dseed" aria-label="A film you loved"></select></div>
+  <div class="mrow" style="margin-top:10px"><input id="dmood" autocomplete="off" placeholder="Anything in particular? (optional) Korean, 90s, funny"><button class="btn red" id="ddeal">Deal suggestions</button></div>
+  <p class="hint" id="dnote"></p>
+ </form>
+ <div class="stage">
+  <div>
+   <div class="deck" id="deckD"></div>
+   <div class="ctrl">
+    <button class="cb no" id="dNo" aria-label="Never suggest this" title="Never suggest this"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="cb seen" id="dSeen" aria-label="Already seen it" title="Already seen it"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button class="cb yes" id="dYes" aria-label="Save to my watchlist" title="Save to my watchlist"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg></button>
+   </div>
+   <p class="hint c">Right saves it to your Filmder watchlist, left means never suggest it again, up if you've already seen it. Swipes here don't change your taste.</p>
+  </div>
+  <aside class="side"><div class="ph" style="--ph:url(img/glasses.jpg);--pp:50% 52%"></div>
+   <h2>Saved suggestions <span id="sugN" class="cnt">0</span></h2>
+   <ol id="sugl" class="short"></ol>
+   <p class="hint">These join your watchlist here, so they show up in Tonight and Together. Tap one to open it on Letterboxd and add it to your watchlist there too.</p>
+  </aside>
+ </div>
+</section>
+
+<section id="v-together" class="view wrap" hidden>
+ <div class="tgrid">
+  <div class="panel"><div class="ph" style="--ph:url(img/group.jpg);--pp:50% 40%"></div>
+   <h2 class="big">Watch together</h2>
+   <p class="lead">Everyone swipes the same deck in turn, passing the phone. Films the whole group likes come out on top, and films on several people's watchlists get a boost.</p>
+   <h3>Who's watching tonight</h3>
+   <ul id="flist" class="flist"></ul>
+   <label class="drop sm" for="ffile">Add a friend: load their Letterboxd export (.zip or CSVs)<input type="file" id="ffile" accept=".zip,.csv" multiple></label>
+   <p id="fstat" class="hint"></p>
+   <p id="fsample" class="hint">Sam and Dana are sample friends. Adding a real friend replaces them.</p>
+   <div id="gtaste" class="gtaste"></div>
+   <label for="tmood">Shared mood (optional)</label><input id="tmood" autocomplete="off" placeholder="Something fun we'll all enjoy">
+   <label for="tsize">Films in the deck</label>
+   <div class="mrow"><select id="tsize"><option>10</option><option selected>15</option><option>20</option></select><button class="btn red" id="tstart">Start swiping</button></div>
+  </div>
+  <div>
+   <p id="turn" class="turn">Set a mood, then press Start swiping</p>
+   <div class="deck" id="deckT"></div>
+   <div class="ctrl" id="tctrl" hidden>
+    <button class="cb no" id="tNo" aria-label="No"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="cb yes" id="tYes" aria-label="Yes"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg></button>
+   </div>
+   <div id="tres" class="tres" hidden></div>
+  </div>
+ </div>
+</section>
+
+<section id="v-taste" class="view wrap" hidden>
+ <div class="hero" style="--ph:url(img/reels.jpg)"><h2 class="big" id="tasteH">Your taste</h2></div>
+ <p class="hint" id="tasteM"></p>
+ <div class="panel most"><h3>What you watch most</h3><p class="hint" id="tmostH"></p><div id="tmost" class="bars most"></div></div>
+ <div class="tcols">
+  <div class="panel"><h3>Genres</h3><div id="tg" class="bars"></div></div>
+  <div class="panel"><h3>Directors</h3><div id="td" class="bars"></div></div>
+  <div class="panel"><h3>Decades</h3><div id="te" class="bars"></div></div>
+  <div class="panel"><h3>Countries</h3><div id="tc" class="bars"></div></div>
+  <div class="panel"><h3>Languages</h3><div id="tl" class="bars"></div></div>
+ </div>
+ <div class="panel"><h3>Best matches on your watchlist</h3><ol id="ttop" class="short"></ol></div>
+ <p class="hint">How the match score works: each rating you've given is compared with your average. Genres, directors, decades and countries pick up the difference, shrunk toward zero when there are only a few films. Liked films count as a strong yes and films you watched without rating as a small one. Swipes don't change your taste; they only build tonight's shortlist. A film's match adds up its features; 55% means no signal either way.</p>
+</section>
+
+<section id="v-import" class="view wrap" hidden>
+ <div class="igrid">
+  <div>
+   <div class="hero" style="--ph:url(img/sheet.jpg)"><h2 class="big">Bring in your Letterboxd</h2></div>
+   <ol class="steps">
+    <li>On letterboxd.com, open <b>Settings</b>, go to the <b>Data</b> tab and choose <b>Export your data</b>.</li>
+    <li>Save the ZIP file it gives you. No need to unzip it.</li>
+    <li>Drop it in the box. Your watchlist, watched films, ratings and likes load in seconds.</li>
+    <li>Claude then looks up each film's genres, runtime, director and mood, about a minute per 100 films. You can start swiping while it works.</li>
+   </ol>
+   <div class="panel pbox" id="pbox"><h3>Real posters</h3><div id="pbody"><p class="hint">Checking…</p></div></div>
+   <p class="hint">Letterboxd doesn't let apps like this sign in to your account, so the export is the way in. Import again whenever your lists change; your swipes and shortlist are kept.</p>
+  </div>
+  <div class="panel">
+   <label class="drop" for="file"><b>Drop your export here</b><span>or click to choose the .zip (or watchlist.csv and ratings.csv)</span><input type="file" id="file" accept=".zip,.csv" multiple></label>
+   <div id="iprog" hidden><div class="prog"><i id="ibar"></i></div><p id="itext" class="hint"></p></div>
+   <p id="istat" class="hint"></p>
+   <div class="srow"><button class="btn ghost" id="enrichBtn" hidden>Look up missing details</button><button class="btn ghost" id="resetBtn">Back to sample data</button><button class="btn ghost" id="exportBtn">Save a copy of my data</button></div><p class="hint" id="exstat"></p>
+   <p class="hint">Your lists are saved privately to your Claude account for this page. People you share the link with see only their own lists. Film details come from Claude's own knowledge and can be off for obscure titles.</p>
+  </div>
+ </div>
+</section>
+</main>
+<div class="seats" aria-hidden="true"></div>
+
+<div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+ <div class="ph" style="--ph:url(img/marquee.jpg);--pp:50% 55%"></div><h2 id="mtitle">Tonight you're watching</h2>
+ <div id="mcard" class="mcard"></div>
+ <div class="mact"><a id="mlink" class="btn ghost" target="_blank" rel="noopener" hidden>Open on Letterboxd</a><button class="btn ghost" id="magain">Pick again</button><button class="btn red" id="mclose">Done</button></div>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GEN=['Action','Adventure','Animation','Comedy','Crime','Documentary','Drama','Family','Fantasy','History','Horror','Music','Mystery','Romance','Sci-Fi','Thriller','War','Western'];
+const MOODS=['cosy','funny','uplifting','romantic','tense','thrilling','scary','dark','sad','mind-bending','epic','slow'];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const key=(n,y)=>(String(n).trim()+'|'+String(y||'').trim()).toLowerCase();
+const hue=k=>[...k].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7)%360;
+const decade=y=>y?Math.floor(y/10)*10+'s':'';
+const ICON={x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'};
+
+/* sample data: [title, year, director, country, minutes, genres, moods, hook, rating] */
+const SW=[["Paddington 2",2017,"Paul King","UK",103,"Comedy/Family/Adventure","cosy,funny,uplifting","A marmalade-loving bear goes to prison and makes it nicer."],["Parasite",2019,"Bong Joon Ho","South Korea",132,"Thriller/Drama/Comedy","tense,dark","A poor family slips, one by one, into a rich household."],["Before Sunrise",1995,"Richard Linklater","USA",101,"Romance/Drama","romantic,slow","Two strangers walk and talk through one night in Vienna."],["Arrival",2016,"Denis Villeneuve","USA",116,"Sci-Fi/Drama","mind-bending,sad","A linguist learns an alien language, and it changes her."],["Mad Max: Fury Road",2015,"George Miller","Australia",120,"Action/Adventure/Sci-Fi","thrilling,epic","One long, glorious chase across a desert wasteland."],["Spirited Away",2001,"Hayao Miyazaki","Japan",125,"Animation/Fantasy/Family","cosy,epic,uplifting","A girl works in a bathhouse for spirits to save her parents."],["Get Out",2017,"Jordan Peele","USA",104,"Horror/Thriller","scary,tense","Meeting the girlfriend's parents goes very, very wrong."],["The Grand Budapest Hotel",2014,"Wes Anderson","USA",100,"Comedy/Adventure/Crime","funny,cosy","A concierge and his lobby boy chase a stolen painting."],["In the Mood for Love",2000,"Wong Kar-wai","Hong Kong",98,"Romance/Drama","romantic,slow,sad","Two neighbours in 1960s Hong Kong, almost in love."],["Heat",1995,"Michael Mann","USA",170,"Crime/Thriller/Action","tense,epic","A master thief and an obsessive cop circle each other in LA."],["Eternal Sunshine of the Spotless Mind",2004,"Michel Gondry","USA",108,"Romance/Sci-Fi/Drama","mind-bending,romantic,sad","He pays to erase her from his memory, then fights to keep her."],["Amélie",2001,"Jean-Pierre Jeunet","France",122,"Comedy/Romance","cosy,romantic,uplifting","A shy Parisian waitress secretly fixes strangers' lives."],["The Thing",1982,"John Carpenter","USA",109,"Horror/Sci-Fi","scary,tense","Antarctic researchers can't tell who is still human."],["Seven Samurai",1954,"Akira Kurosawa","Japan",207,"Action/Drama","epic","A village hires seven samurai to fight off bandits."],["Lady Bird",2017,"Greta Gerwig","USA",94,"Comedy/Drama","funny,uplifting","A Sacramento teenager's last year at home, and her mother."],["Aftersun",2022,"Charlotte Wells","UK",102,"Drama","sad,slow","A woman remembers a holiday with her father when she was 11."],["Knives Out",2019,"Rian Johnson","USA",130,"Mystery/Comedy/Crime","funny,thrilling","A rich author dies, and his awful family are all suspects."],["Portrait of a Lady on Fire",2019,"Céline Sciamma","France",122,"Romance/Drama/History","romantic,slow","A painter must secretly portray a reluctant bride-to-be."],["Everything Everywhere All at Once",2022,"Daniel Kwan, Daniel Scheinert","USA",139,"Sci-Fi/Comedy/Action","mind-bending,funny,uplifting","A laundromat owner fights across the multiverse mid tax audit."],["The Shining",1980,"Stanley Kubrick","UK",146,"Horror","scary,dark","A writer winters at an empty hotel with his family."],["Past Lives",2023,"Celine Song","USA",106,"Romance/Drama","romantic,sad","Childhood sweethearts meet again in New York decades later."],["Hot Fuzz",2007,"Edgar Wright","UK",121,"Comedy/Action/Mystery","funny,thrilling","A top London cop is sent to a suspiciously perfect village."],["Oldboy",2003,"Park Chan-wook","South Korea",120,"Thriller/Mystery","dark,tense","Locked up for 15 years without reason, then set free."],["My Neighbor Totoro",1988,"Hayao Miyazaki","Japan",86,"Animation/Family/Fantasy","cosy,uplifting","Two sisters befriend a giant forest spirit."]];
+const SR=[["Fantastic Mr. Fox",2009,"Wes Anderson","USA",87,"Animation/Comedy/Family","funny,cosy","",4.5],["Moonrise Kingdom",2012,"Wes Anderson","USA",94,"Comedy/Romance","cosy,funny","",4],["Prisoners",2013,"Denis Villeneuve","USA",153,"Thriller/Crime/Drama","tense,dark","",4.5],["Sicario",2015,"Denis Villeneuve","USA",121,"Crime/Thriller/Action","tense,dark","",4],["Memories of Murder",2003,"Bong Joon Ho","South Korea",132,"Crime/Mystery/Thriller","dark,tense","",5],["Howl's Moving Castle",2004,"Hayao Miyazaki","Japan",119,"Animation/Fantasy/Romance","cosy,romantic","",4.5],["Transformers",2007,"Michael Bay","USA",144,"Action/Sci-Fi","thrilling","",1.5],["Hereditary",2018,"Ari Aster","USA",127,"Horror/Mystery","scary,dark","",3],["Notting Hill",1999,"Roger Michell","UK",124,"Romance/Comedy","romantic,cosy","",3.5],["Before Sunset",2004,"Richard Linklater","USA",80,"Romance/Drama","romantic,slow","",4.5],["Fast & Furious 6",2013,"Justin Lin","USA",130,"Action/Crime","thrilling","",2],["Shaun of the Dead",2004,"Edgar Wright","UK",99,"Comedy/Horror","funny","",4],["The Lighthouse",2019,"Robert Eggers","USA",109,"Horror/Drama","dark,mind-bending","",3],["La La Land",2016,"Damien Chazelle","USA",128,"Romance/Music/Drama","romantic,uplifting","",3.5],["Pacific Rim",2013,"Guillermo del Toro","USA",131,"Action/Sci-Fi","thrilling,epic","",2.5]];
+const SFW=[0,1,4,7,11,16,21,23];
+const SWO=[["Inception",2010,"Christopher Nolan","USA",148,"Sci-Fi/Action/Thriller","mind-bending,thrilling",""],["Train to Busan",2016,"Yeon Sang-ho","South Korea",118,"Horror/Action/Thriller","scary,tense",""],["The Notebook",2004,"Nick Cassavetes","USA",123,"Romance/Drama","romantic,sad",""],["Ponyo",2008,"Hayao Miyazaki","Japan",101,"Animation/Family/Fantasy","cosy,uplifting",""]];
+const SLK=["Memories of Murder","Fantastic Mr. Fox","Inception","Ponyo"];
+const SF=[["Top Gun: Maverick",2022,"Joseph Kosinski","USA",131,"Action/Drama","thrilling,epic","A veteran pilot trains a squad for an impossible mission."],["The Princess Bride",1987,"Rob Reiner","USA",98,"Adventure/Comedy/Romance","cosy,funny,romantic","A grandfather reads a tale of true love, giants and pirates."],["Alien",1979,"Ridley Scott","UK",117,"Horror/Sci-Fi","scary,tense","A cargo crew picks up something that should have stayed put."],["Spider-Man: Into the Spider-Verse",2018,"Bob Persichetti, Peter Ramsey, Rodney Rothman","USA",117,"Animation/Action/Adventure","thrilling,uplifting","A Brooklyn teen meets Spider-People from other universes."],["Paris, Texas",1984,"Wim Wenders","West Germany",145,"Drama","sad,slow","A man walks out of the desert to rebuild his family."]];
+const SDW=[2,3,5,8,10,11,17,20,23];
+const SDR=[["Howl's Moving Castle",2004,5],["Before Sunset",2004,5],["La La Land",2016,4.5],["Notting Hill",1999,4],["Transformers",2007,1],["Prisoners",2013,2.5],["Hereditary",2018,1.5]];
+const SFR=[["Fantastic Mr. Fox",2009,4],["Transformers",2007,3.5],["Fast & Furious 6",2013,4],["Notting Hill",1999,4.5],["Shaun of the Dead",2004,4.5],["Hereditary",2018,2],["Pacific Rim",2013,4],["Before Sunset",2004,3]];
+const SL={'Parasite':'Korean','Spirited Away':'Japanese','In the Mood for Love':'Cantonese','Amélie':'French','Seven Samurai':'Japanese','Portrait of a Lady on Fire':'French','Past Lives':'Korean','Oldboy':'Korean','My Neighbor Totoro':'Japanese','Memories of Murder':'Korean','Train to Busan':'Korean','Ponyo':'Japanese',"Howl's Moving Castle":'Japanese'};
+const mk=r=>({k:key(r[0],r[1]),n:r[0],y:r[1],d:r[2],c:r[3],l:SL[r[0]]||'English',rt:r[4],g:r[5].split('/'),m:r[6].split(','),t:r[7],ok:true});
+const blank=()=>({v:1,sample:false,films:{},watch:[],rated:{},seen:[],swipes:{},short:[],fc:0,friends:[],sug:[],dx:{}});
+function fresh(){
+ const s=blank();s.sample=true;
+ SW.forEach(r=>{const f=mk(r);s.films[f.k]=f;s.watch.push(f.k)});
+ SR.forEach(r=>{const f=mk(r);f.w=1;s.films[f.k]=f;s.rated[f.k]=r[8]});
+ SWO.forEach(r=>{const f=mk(r);f.w=1;s.films[f.k]=f});
+ for(const k in s.films)if(SLK.includes(s.films[k].n))s.films[k].lk=1;
+ const sam={id:'s1',name:'Sam',sample:true,on:true,watch:SFW.map(i=>s.watch[i]),rated:{}},dana={id:'s2',name:'Dana',sample:true,on:true,watch:SDW.map(i=>s.watch[i]),rated:{}};
+ SF.forEach(r=>{const f=mk(r);s.films[f.k]=f;sam.watch.push(f.k)});
+ SFR.forEach(r=>{const k=key(r[0],r[1]);sam.rated[k]=r[2];s.films[k].fw=['s1']});s.films[key('Shaun of the Dead',2004)].fl=['s1'];
+ SDR.forEach(r=>{const k=key(r[0],r[1]);dana.rated[k]=r[2];s.films[k].fw=[...(s.films[k].fw||[]),'s2']});
+ dana.watch.push(key('The Princess Bride',1987),key('Paris, Texas',1984));
+ s.friends=[sam,dana];
+ return s}
+function norm(d){const s=Object.assign(blank(),d);for(const k of ['watch','seen','short','friends','sug'])if(!Array.isArray(s[k]))s[k]=[];if(!s.dx||typeof s.dx!=='object')s.dx={};
+ if(d.friend&&!d.friends){if(d.friend.watch&&d.friend.watch.length&&!d.friend.sample)s.friends=[{id:'f1',name:d.friend.name||'Friend',on:true,watch:d.friend.watch,rated:d.friend.rated||{}}];
+  for(const k in s.films){const f=s.films[k];f.fw=f.fw===1&&s.friends.length?['f1']:Array.isArray(f.fw)?f.fw:undefined;f.fl=f.fl===1&&s.friends.length?['f1']:Array.isArray(f.fl)?f.fl:undefined;if(!f.fw)delete f.fw;if(!f.fl)delete f.fl}}
+ delete s.friend;s.friends.forEach(F=>{F.watch=F.watch||[];F.rated=F.rated||{};if(F.on==null)F.on=true});
+ if(!s.sample)for(const k in s.rated)if(s.films[k])s.films[k].w=1;return s}
+
+/* taste model */
+function feats(f){const o=[];if(!f||!f.ok)return o;(f.g||[]).forEach(g=>o.push(['g:'+g,1]));String(f.d||'').split(/\s*(?:,|&| and )\s*/).filter(Boolean).forEach(d=>o.push(['d:'+d,1]));if(f.y)o.push(['e:'+decade(+f.y),.6]);if(f.c)o.push(['c:'+f.c,.4]);if(f.l)o.push(['l:'+f.l,.4]);return o}
+function taste(P,swipes,me){
+ const rated=P.rated||{},vals=Object.values(rated),mu=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:3.5,A={},C={};
+ const add=(f,dev)=>feats(f).forEach(([k,w])=>{A[k]=(A[k]||0)+dev*w;C[k]=(C[k]||0)+w});
+ for(const k in rated)add(S.films[k],rated[k]-mu);
+ const W_=f=>me?f.w:f.fw&&f.fw.includes(P.id),L_=f=>me?f.lk:f.fl&&f.fl.includes(P.id);let nw=0,nl=0;
+ for(const k in S.films){const f=S.films[k],w=W_(f);if(w)nw++;if(L_(f)){nl++;add(f,k in rated?.3:.7)}else if(w&&!(k in rated))add(f,.2)}
+ let ns=0;if(swipes)for(const k in swipes){const v=swipes[k].v;if(v){add(S.films[k],v>0?.6:-.45);ns++}}
+ const W={};for(const k in A)W[k]=A[k]/(C[k]+2);return{W,C,mu,n:vals.length,ns,nw,nl}}
+function raw(f,T){if(!f||!f.ok)return 0;const W=T.W,gs=f.g||[];const g=gs.length?gs.reduce((a,x)=>a+(W['g:'+x]||0),0)/gs.length:0;const ds=feats(f).filter(x=>x[0][0]=='d');const d=ds.length?ds.reduce((a,x)=>a+(W[x[0]]||0),0)/ds.length:0;return g+d+.6*(W['e:'+decade(+f.y)]||0)+.4*(W['c:'+f.c]||0)+.4*(W['l:'+f.l]||0)}
+const pct=(k,T)=>Math.round(55+44*Math.tanh(1.5*raw(S.films[k],T)));
+let S,TM,TFS={};
+function retaste(){TM=taste(S,null,true);TFS={};S.friends.forEach(F=>TFS[F.id]=taste(F,null,false))}
+
+/* saving: this browser first, then the private per-person store */
+const LS='reelpick-v1';let DB=null,UID=null,AI=null,saveT=0,saving=false,again=false,filmsDirty=false;
+function save(films){if(films)filmsDirty=true;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(flush,1500)}
+async function flush(){
+ if(!DB||!UID||S.sample)return;if(saving){again=true;return}saving=true;
+ const base=`data/users/${UID}/`;
+ try{
+  if(filmsDirty){filmsDirty=false;const ks=Object.keys(S.films).sort(),n=Math.ceil(ks.length/150),old=S.fc||0;
+   for(let i=0;i<n;i++){const part={};ks.slice(i*150,i*150+150).forEach(k=>part[k]=S.films[k]);await DB.doc(base+'f'+i).set({films:part})}
+   for(let i=n;i<old;i++)await DB.doc(base+'f'+i).delete();S.fc=n}
+  const {films,...rest}=S;await DB.doc(base+'state').set(JSON.parse(JSON.stringify(rest)));
+ }catch(e){note(e&&e.code==='quota_exceeded'?'Your account storage for this page is full, so recent changes are only saved in this browser.':'Couldn\'t save to your account just now; changes are kept in this browser.')}
+ saving=false;if(again){again=false;flush()}}
+function note(t){const n=$('#note');n.textContent=t||'';n.hidden=!t}
+function nudge(){const n=AI&&!S.sample&&!enriching?missing().length:0;const b=$('#nudge');b.hidden=!n;b.textContent=`Look up details for ${n} more films`}
+
+/* asking Claude */
+async function askJSON(p,tier){
+ if(typeof AI.json==='function')return AI.json(p,{modelTier:tier});
+ const r=await AI(p,{modelTier:tier});const m=String(r&&r.text||'').match(/\[[\s\S]*\]/);return m?JSON.parse(m[0]):null}
+function aiErr(e){if(e&&e.code==='not_granted'){AI=null;ui()}else if(e&&e.code==='rate_limited')note('Claude is busy for a moment. Try again in a minute.')}
+const EPROMPT=`You are a careful film reference. For each numbered film give:
+g: 1-3 genres, only from: ${GEN.join(', ')}
+rt: runtime in minutes (integer)
+d: director(s), comma separated
+c: main production country, short name (USA, UK, France, South Korea...)
+l: original spoken language, English name (English, Korean, French, Japanese...)
+m: 1-3 moods, only from: ${MOODS.join(', ')}
+t: a spoiler-free one-line hook under 90 characters
+If unsure which film is meant, use the title and year for your best guess.
+Reply with only a JSON array like [{"i":0,"g":["Drama"],"rt":110,"d":"Name","c":"USA","l":"English","m":["sad"],"t":"Hook"}].
+
+Films:
+`;
+function details(f,o){
+ f.g=(Array.isArray(o.g)?o.g:[]).filter(x=>GEN.includes(x)).slice(0,3);f.m=(Array.isArray(o.m)?o.m:[]).filter(x=>MOODS.includes(x)).slice(0,3);
+ f.rt=(+o.rt>20&&+o.rt<600)?Math.round(+o.rt):null;f.d=String(o.d||'').slice(0,90);f.c=String(o.c||'').slice(0,30);f.l=String(o.l||'').slice(0,30);f.t=String(o.t||'').slice(0,120);f.ok=true}
+async function enrichKeys(ks){ks=ks.filter(k=>S.films[k]&&!S.films[k].ok&&!S.films[k].x).slice(0,50);const B=[];for(let i=0;i<ks.length;i+=25)B.push(ks.slice(i,i+25));
+ await Promise.all(B.map(async b=>{const r=await askJSON(EPROMPT+b.map((k,j)=>`${j}. ${S.films[k].n} (${S.films[k].y||'year unknown'})`).join('\n'),'quick');
+  (Array.isArray(r)?r:[]).forEach(o=>{const f=o&&S.films[b[o.i]];if(f)details(f,o)});b.forEach(k=>{if(!S.films[k].ok)S.films[k].x=1})}))}
+function missing(){
+ const T=taste(S,null,true),need=[...S.watch,...S.friends.flatMap(F=>F.watch)],all=Object.keys(S.films),fr=S.friends.flatMap(F=>Object.keys(F.rated).slice(0,100)),frs=new Set(fr);
+ const lk=all.filter(k=>S.films[k].lk||S.films[k].fl).slice(-300),wo=all.filter(k=>(S.films[k].w||S.films[k].fw)&&!(k in S.rated)&&!frs.has(k)).slice(-300);
+ const r=Object.keys(S.rated).sort((a,b)=>Math.abs(S.rated[b]-T.mu)-Math.abs(S.rated[a]-T.mu)).slice(0,150);
+ return [...new Set([...need,...r,...fr,...lk,...wo])].filter(k=>{const f=S.films[k];return f&&!f.x&&(!f.ok||f.l==null)})}
+let enriching=false;
+async function enrich(){
+ if(!AI||enriching)return;const need=missing();if(!need.length){ui();return}
+ enriching=true;let done=0;prog(0,need.length);
+ for(let i=0;i<need.length;i+=25){
+  const ks=need.slice(i,i+25),list=ks.map((k,j)=>`${j}. ${S.films[k].n} (${S.films[k].y||'year unknown'})`).join('\n');
+  let stop=false;
+  try{const r=await askJSON(EPROMPT+list,'quick');
+   (Array.isArray(r)?r:[]).forEach(o=>{const f=o&&S.films[ks[o.i]];if(f)details(f,o)});
+   ks.forEach(k=>{if(!S.films[k].ok)S.films[k].x=1})
+  }catch(e){aiErr(e);stop=true}
+  done+=ks.length;prog(Math.min(done,need.length),need.length);retaste();renderShort();renderTaste();save(true);
+  if(stop||!AI)break}
+ enriching=false;prog(null);ui()}
+function prog(d,n){const p=$('#iprog');if(d==null){p.hidden=true;note('');return}p.hidden=false;$('#ibar').style.width=(n?d/n*100:0)+'%';const t=`Claude is looking up film details: ${d} of ${n}`;$('#itext').textContent=t;note(t)}
+
+/* picking for a mood */
+const MAP={cosy:['cosy','cozy','comfort','warm','chill','relax','easy','gentle','sunday','light'],funny:['funny','laugh','comedy','silly','hilarious','fun','light'],uplifting:['uplifting','happy','feel good','feel-good','hopeful','joy','cheer'],romantic:['romantic','romance','love','date'],tense:['tense','suspense','edge','gripping','nervous'],thrilling:['thrill','exciting','action','adrenaline','fun'],scary:['scary','horror','spooky','creepy','scare','fright'],dark:['dark','bleak','grim','disturbing','twisted'],sad:['sad','cry','tear','emotional','moving','melanchol'],'mind-bending':['mind','weird','trippy','twist','think','puzzle','smart','strange'],epic:['epic','grand','spectacle','big'],slow:['slow','quiet','calm','meditative','art']};
+function localPick(mood,cand,n){
+ const w=mood.toLowerCase(),want=Object.keys(MAP).filter(m=>MAP[m].some(x=>w.includes(x)));
+ let max=null;const t=w.match(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes|mins?|m)\b/);if(t)max=+t[1]*(/^h/.test(t[2])?60:1);if(!max&&/short|quick/.test(w))max=100;
+ const foreign=/foreign|subtit|world cinema|non-english/.test(w);
+ return cand.map(c=>{const f=S.films[c.k],hits=(f.m||[]).filter(m=>want.includes(m));
+  const place=[f.l,f.c].filter(x=>x&&x.length>2&&w.includes(x.toLowerCase())),fo=foreign&&f.l&&f.l!=='English';
+  const why=[hits.length?`Fits the ${hits.join(' and ')} mood`:'',place.length?`${place[0]}, like you asked`:'',fo?`In ${f.l}`:''].filter(Boolean).join('. ');
+  return{...c,why,s:c.p+18*hits.length+30*(place.length>0)+25*fo-(max&&f.rt>max?60:0)+Math.random()*12}})
+  .sort((a,b)=>b.s-a.s).slice(0,n)}
+async function aiPick(mood,cand,notes,n){
+ const lines=cand.map((c,i)=>{const f=S.films[c.k];return `${i} | ${f.n} (${f.y}) | ${(f.g||[]).join('/')||'?'} | ${f.rt||'?'} min | ${(f.m||[]).join(',')||'?'} | ${f.c||'?'} | ${f.l||'?'} | ${c.p}%${c.tag?' | '+c.tag.replace(/\|/g,', '):''}`}).join('\n');
+ const p=`${notes}
+Their mood tonight, in their words: "${mood}"
+Pick up to ${n} films from the list below that best fit that mood and any time limit they mention, best first. Respect any country, language or years they ask for. When the fit is similar, prefer a higher match %. For each, write "why": under 80 characters, spoken to them, no spoilers.
+Reply with only JSON: [{"i":number,"why":"..."}]
+List (i | title | genres | minutes | moods | country | language | match%):
+${lines}`;
+ const r=await askJSON(p,'default'),seen=new Set();
+ return(Array.isArray(r)?r:[]).map(o=>{const c=o&&cand[o.i];if(!c||seen.has(c.k))return null;seen.add(c.k);return{...c,why:String(o.why||'').slice(0,110)}}).filter(Boolean).slice(0,n)}
+function tasteNote(T,who){
+ const ws=Object.keys(T.W).filter(k=>T.C[k]>=1.5&&k[0]!='c').sort((a,b)=>T.W[b]-T.W[a]);
+ if(!ws.length)return `${who}: no ratings yet.`;
+ const lab=k=>k.slice(2);return `${who} rate${who=='You'?'':'s'} these above average: ${ws.slice(0,4).map(lab).join(', ')}; below average: ${ws.slice(-3).reverse().map(lab).join(', ')}.`}
+
+/* the swipe deck */
+function card(it,top){
+ const f=S.films[it.k]||{n:'Unknown'},el=document.createElement('article'),len=f.n.length,fs=len<=10?50:len<=18?40:len<=30?32:26;
+ el.className='card'+(top?' front':'');el.dataset.k=it.k;el.style.setProperty('--h',hue(it.k));
+ el.innerHTML=`<div class="sun"></div><div class="ctop"><span>${esc(f.y)}</span><span>${f.rt?esc(f.rt)+' min':''}</span></div>
+ <div class="cmid"><h3 style="font-size:${fs}px">${esc(f.n)}</h3>${f.d?`<p class="dir">${esc(f.d)}</p>`:''}${f.c||f.l?`<p class="orig">${esc([f.c,f.l?'in '+f.l:''].filter(Boolean).join(', '))}</p>`:''}</div>
+ <div class="cinfo"><div class="chips">${!it.tag&&isSug(it.k)?'<span class="seen">Suggested</span>':''}${it.tag?it.tag.split('|').map((t,i)=>`<span class="${i?'seen':'both'}">${esc(t)}</span>`).join(''):''}${(f.g||[]).map(g=>`<span>${esc(g)}</span>`).join('')}${(f.m||[]).map(m=>`<span class="m">${esc(m)}</span>`).join('')}</div>${f.t?`<p class="hook">${esc(f.t)}</p>`:''}${it.why?`<p class="why">${esc(it.why)}</p>`:''}</div>
+ ${it.p!=null?`<div class="match"><b>${esc(it.p)}%</b>match</div>`:''}<div class="stamp sy">Yes</div><div class="stamp sn">Nope</div><div class="stamp sv">Seen</div>`;
+ posterOn(el,it.k);return el}
+function Deck(root,o){
+ let items=[],i=0,busy=false;
+ function draw(){
+  root.innerHTML='';
+  if(o.msg){root.innerHTML=o.msg;return}
+  if(i>=items.length){if(items.length)o.onEnd();return}
+  items.slice(i,i+3).forEach((it,j)=>{const el=card(it,j==0);el.style.setProperty('--d',j);root.appendChild(el)});
+  hook(root.querySelector('.card.front'))}
+ function hook(el){
+  let sx=0,sy=0,dx=0,dy=0,on=false;
+  const set=()=>{el.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/18}deg)`;el.style.setProperty('--oy',Math.max(0,Math.min(1,dx/110)));el.style.setProperty('--on',Math.max(0,Math.min(1,-dx/110)));el.style.setProperty('--os',o.seen?Math.max(0,Math.min(1,-dy/140))*(Math.abs(dx)<60?1:0):0)};
+  el.addEventListener('pointerdown',e=>{if(e.button||busy)return;on=true;sx=e.clientX;sy=e.clientY;dx=dy=0;el.setPointerCapture(e.pointerId);el.style.transition='none'});
+  el.addEventListener('pointermove',e=>{if(!on)return;dx=e.clientX-sx;dy=e.clientY-sy;set()});
+  const end=()=>{if(!on)return;on=false;el.style.transition='';
+   if(dx>110)fly(1);else if(dx<-110)fly(-1);else if(o.seen&&dy<-140&&Math.abs(dx)<60)fly(0);
+   else{dx=dy=0;el.style.transform='';['--oy','--on','--os'].forEach(v=>el.style.setProperty(v,0))}};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
+ function fly(v){
+  const el=root.querySelector('.card.front');if(!el||busy)return;busy=true;
+  el.style.setProperty(v>0?'--oy':v<0?'--on':'--os',1);
+  el.style.transform=v===0?'translateY(-115%)':`translate(${v*140}%,-30px) rotate(${v*24}deg)`;el.style.opacity=0;
+  setTimeout(()=>{busy=false;const it=items[i++];o.onSwipe(it,v);draw()},RM?80:300)}
+ return{load(list){o.msg='';items=list;i=0;draw()},show(html){o.msg=html;draw()},swipe:fly,get live(){return !o.msg&&i<items.length},left(){return items.length-i}}}
+const msg=(h,p,btn)=>`<div class="msg"><b>${h}</b>${p?`<p>${p}</p>`:''}${btn||''}</div>`;
+const busyMsg=t=>`<div class="msg"><div class="spinner"></div><p>${t}</p></div>`;
+
+/* tonight */
+const deckP=Deck($('#deckP'),{seen:true,
+ onSwipe(it,v){const now=Date.now();
+  if(v===1){S.swipes[it.k]={v:1,at:now};S.short=S.short.filter(x=>x.k!==it.k);S.short.unshift({k:it.k,why:it.why||''})}
+  else if(v===-1)S.swipes[it.k]={v:-1,at:now};
+  else{S.seen.push(it.k);S.short=S.short.filter(x=>x.k!==it.k)}
+  retaste();renderShort();save(v===0)},
+ onEnd(){deckP.show(msg('That\'s the deck',S.short.length?`${S.short.length} on your shortlist. Pick one, or deal again.`:'Nothing grabbed you. Try a different mood.','<button class="btn red" data-act="deal">Deal again</button>'))}});
+function pool(){const seen=new Set(S.seen),sh=new Set(S.short.map(x=>x.k)),now=Date.now();
+ return S.watch.filter(k=>S.films[k]&&!seen.has(k)&&!sh.has(k)&&!(S.swipes[k]&&S.swipes[k].v<0&&now-S.swipes[k].at<2*864e5))}
+let dealing=0;
+/* a language or country named in the mood is a rule, not a hint */
+const DEM={american:['USA'],hollywood:['USA'],british:['UK'],french:['France'],italian:['Italy'],spanish:['Spain'],german:['Germany','West Germany','East Germany'],japanese:['Japan'],korean:['South Korea'],chinese:['China','Hong Kong','Taiwan'],taiwanese:['Taiwan'],indian:['India'],bollywood:['India'],mexican:['Mexico'],iranian:['Iran'],swedish:['Sweden'],danish:['Denmark'],norwegian:['Norway'],finnish:['Finland'],brazilian:['Brazil'],argentine:['Argentina'],argentinian:['Argentina'],russian:['Russia','Soviet Union'],soviet:['Soviet Union'],polish:['Poland'],turkish:['Turkey'],thai:['Thailand'],irish:['Ireland'],australian:['Australia'],canadian:['Canada'],israeli:['Israel'],belgian:['Belgium'],dutch:['Netherlands'],greek:['Greece'],romanian:['Romania'],hungarian:['Hungary'],czech:['Czech Republic','Czechoslovakia'],egyptian:['Egypt'],nigerian:['Nigeria'],senegalese:['Senegal'],filipino:['Philippines'],indonesian:['Indonesia'],vietnamese:['Vietnam'],chilean:['Chile'],colombian:['Colombia'],cuban:['Cuba'],austrian:['Austria'],swiss:['Switzerland'],icelandic:['Iceland'],lebanese:['Lebanon'],palestinian:['Palestine'],kiwi:['New Zealand']};
+const reEsc=x=>x.replace(/[.*+?^$()|[\]\\{}]/g,'\\$&');
+const hasWord=(w,x)=>new RegExp('(^|[^a-z])'+reEsc(x.toLowerCase())+'([^a-z]|$)').test(w);
+function langFilter(mood,cand){
+ const w=mood.toLowerCase();if(!w)return{active:false,list:cand};
+ const neg=/non[- ]?english|not (in )?english|foreign|subtit|world cinema/.test(w),films=cand.map(c=>S.films[c.k]);
+ const langs=new Set(),ctry=new Set();
+ if(!neg){new Set(films.map(f=>f.l).filter(Boolean)).forEach(l=>{if(l.length>2&&hasWord(w,l))langs.add(l)});if(hasWord(w,'english'))langs.add('English')}
+ new Set(films.map(f=>f.c).filter(Boolean)).forEach(c=>{if(c.length>2&&hasWord(w,c))ctry.add(c)});
+ for(const d in DEM)if(hasWord(w,d))DEM[d].forEach(c=>ctry.add(c));
+ if(hasWord(w,'america'))ctry.add('USA');if(hasWord(w,'britain')||hasWord(w,'england'))ctry.add('UK');
+ if(!neg&&!langs.size&&!ctry.size)return{active:false,list:cand};
+ const ok=f=>(neg?f.l&&f.l!=='English':false)||langs.has(f.l)||ctry.has(f.c);
+ const list=cand.filter(c=>ok(S.films[c.k])),unknown=cand.filter(c=>!S.films[c.k].l).length;
+ const label=[...langs,...[...ctry].filter(c=>!langs.has(c))].join(' or ')||'non-English';
+ return{active:true,list,label,unknown}}
+/* a year, decade or range named in the mood is a rule too */
+function yearRange(w){
+ const Y=new Date().getFullYear(),dec=t=>{t=String(t).replace(/'/g,'');const n=+t;return t.length===4?n:n>=30?1900+n:2000+n};
+ const YR=/((?:19|20)\d{2}|'?\d0(?='?s))('?s)?/.source,SP=/[\s-]*(?:the\s+)?/.source;
+ const WORD={fifties:1950,sixties:1960,seventies:1970,eighties:1980,nineties:1990};
+ for(const k in WORD)w=w.replace(new RegExp(/\b(?:the )?/.source+k+/\b/.source,'g'),WORD[k]+'s');
+ let m=w.match(new RegExp(/(?:between|from)?\s*(?:the\s+)?/.source+YR+/\s*(?:and|to|-|\u2013|until|through)\s*(?:the\s+)?/.source+YR));
+ if(m){let lo=dec(m[1]),hi=dec(m[3])+(m[4]||m[3].length<4?9:0);if(lo>hi)[lo,hi]=[hi,lo];return{lo,hi,label:`from ${lo} to ${hi}`}}
+ const ma=w.match(new RegExp('(after|since|post|newer than|later than)'+SP+YR)),mb=w.match(new RegExp('(before|until|up to|pre|older than|earlier than)'+SP+YR));
+ if(ma||mb){let lo=0,hi=9999;
+  if(ma){const n=dec(ma[2]),d=ma[3]||ma[2].length<4;lo=ma[1]==='since'||d?n:n+1}
+  if(mb){const n=dec(mb[2]),d=mb[3]||mb[2].length<4;hi=mb[1]==='until'||mb[1]==='up to'?n+(d?9:0):n-1}
+  return{lo,hi,label:lo&&hi<9999?`from ${lo} to ${hi}`:lo?`from ${lo} on`:`up to ${hi}`}}
+ m=w.match(/(?:^|[^\d])((?:19|20)\d0)'?s\b/)||w.match(/(?:^|[\s(])'?([1-9]0|00)'?s\b/);
+ if(m){const lo=dec(m[1]);return{lo,hi:lo+9,label:`from the ${lo}s`}}
+ m=w.match(/(?:^|[^\d])((?:19|20)\d{2})(?!\d)/);
+ if(m){const y=+m[1];return{lo:y,hi:y,label:`from ${y}`}}
+ if(/\bthis year\b/.test(w))return{lo:Y,hi:Y,label:`from ${Y}`};
+ if(/\blast year\b/.test(w))return{lo:Y-1,hi:Y-1,label:`from ${Y-1}`};
+ if(/\b(newest|latest|recent|new release|brand new)\b/.test(w))return{lo:Y-2,hi:9999,label:`from ${Y-2} on`};
+ if(/\b(old|older|classic|vintage|golden age)\b/.test(w))return{lo:0,hi:1979,label:'up to 1979'};
+ return null}
+function moodFilter(mood,cand){
+ const a=langFilter(mood,cand),yr=yearRange(mood.toLowerCase());let list=a.active?a.list:cand,unknown=a.active?a.unknown:0;const labels=a.active?[a.label]:[];
+ if(yr){list=list.filter(c=>{const y=+S.films[c.k].y;return y&&y>=yr.lo&&y<=yr.hi});labels.push(yr.label)}
+ return{active:a.active||!!yr,list,label:labels.join(', '),unknown,yr}}
+function noMatch(lf){return msg('Nothing matches',`None of the films left to deal is ${esc(lf.label)}.${lf.unknown?` ${lf.unknown} films haven't had their language looked up yet; use the button at the top or the Import tab.`:''}`)}
+async function deal(){
+ const mood=$('#mood').value.trim(),id=++dealing;
+ let cand=pool().map(k=>({k,p:pct(k,TM)})).sort((a,b)=>b.p-a.p);
+ if(!cand.length){deckP.show(msg('Nothing left to deal','You\'ve swiped your whole watchlist recently. Films you said no to come back after two days.'));return}
+ const lf=moodFilter(mood,cand);if(lf.active){cand=lf.list;if(!cand.length){deckP.show(noMatch(lf));return}}
+ let items=null;
+ if(AI&&mood){deckP.show(busyMsg('Claude is reading your watchlist for that mood…'));
+  try{items=await aiPick(mood,cand.slice(0,250),tasteNote(TM,'You'),12)}catch(e){aiErr(e)}
+  if(id!==dealing)return}
+ deckP.load(items&&items.length?items:localPick(mood,cand,12))}
+
+function renderShort(){
+ const L=S.short.filter(x=>S.films[x.k]);$('#shortN').textContent=L.length;
+ $('#short').innerHTML=L.length?L.map((x,i)=>row(x.k,pct(x.k,TM),x.why,i)).join(''):'<li class="empty">Swipe right on anything that tempts you tonight. It lands here.</li>';
+ $('#spin').disabled=$('#clearShort').disabled=!L.length;swatches()}
+function row(k,p,why,i){const f=S.films[k],meta=[f.rt?f.rt+' min':'',...(f.g||[]).slice(0,2),f.c,f.l&&f.l!=='English'?'in '+f.l:''].filter(Boolean).join(', ');
+ return `<li data-k="${esc(k)}" style="--h:${hue(k)}"><span class="sw"></span><div><b>${esc(f.n)}</b> <span class="yr">${esc(f.y)}</span>${meta?`<small>${esc(meta)}</small>`:''}${why?`<small class="w">${esc(why)}</small>`:''}</div><span class="pc">${esc(p)}%</span>${i!=null?`<button class="x" data-rm="${i}" aria-label="Remove from shortlist">${'×'}</button>`:'<span></span>'}</li>`}
+let spinning=false;
+function spin(list=S.short.map(x=>({k:x.k,why:x.why,p:pct(x.k,TM)})),box=$('#short')){
+ if(spinning||!list.length)return;spinning=true;
+ const w=list.map(x=>Math.max(1,(x.p||55)-30)**2),tot=w.reduce((a,b)=>a+b,0);let r=Math.random()*tot,win=0;while(r>w[win]&&win<w.length-1)r-=w[win++];
+ const lis=[...box.querySelectorAll('li[data-k]')],steps=RM?0:lis.length*2+win+1;let s=0;
+ const tick=()=>{lis.forEach(l=>l.classList.remove('hot'));if(s>=steps){lis[win]&&lis[win].classList.add('hot');spinning=false;setTimeout(()=>openPick(list[win],()=>spin(list,box)),RM?0:350);return}lis[s%lis.length].classList.add('hot');s++;setTimeout(tick,60+s*s*.9)};
+ tick()}
+let again2=null;
+function openPick(it,againFn){
+ const f=S.films[it.k];again2=againFn;const m=$('#mcard');m.innerHTML='';const el=card({...it,p:it.p??pct(it.k,TM)},true);el.style.setProperty('--d',0);m.appendChild(el);
+ const a=$('#mlink');a.hidden=false;a.href=lbUrl(f);
+ $('#modal').hidden=false;$('#mclose').focus()}
+
+/* discover: films that are neither on your watchlist nor seen. Swipes here never touch your taste. */
+const isSug=k=>!!(S.sug&&S.sug.some(x=>x.k===k));
+const lbUrl=f=>f.u&&/^https:\/\//.test(f.u)?f.u:'https://letterboxd.com/search/films/'+encodeURIComponent(`${f.n} ${f.y||''}`.trim())+'/';
+const nt=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim().replace(/^(the|a|an) /,'');
+function knownIdx(){const m=new Map(),add=(n,y)=>{const t=nt(n);if(!m.has(t))m.set(t,[]);m.get(t).push(+y||0)};
+ for(const k in S.films){const f=S.films[k];if(f.w||f.lk||k in S.rated)add(f.n,f.y)}
+ S.watch.forEach(k=>{const f=S.films[k];if(f)add(f.n,f.y)});
+ for(const k in S.dx){const i=k.lastIndexOf('|');add(k.slice(0,i),k.slice(i+1))}
+ return m}
+const isKnown=(m,n,y)=>{const ys=m.get(nt(n));return !!ys&&ys.some(v=>!v||!+y||Math.abs(v-y)<=1)};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const ttl=k=>{const f=S.films[k];return `${f.n} (${f.y||'?'})`};
+/* the countries and decades most of your films come from; anything else is a wildcard */
+function usual(){const c={},e={};let n=0;
+ for(const k in S.films){const f=S.films[k];if(!f.ok||!(f.w||f.lk||k in S.rated||S.watch.includes(k)))continue;n++;if(f.c)c[f.c]=(c[f.c]||0)+1;if(f.y)e[decade(+f.y)]=(e[decade(+f.y)]||0)+1}
+ const top=o=>{const ks=Object.keys(o).sort((a,b)=>o[b]-o[a]),tot=ks.reduce((a,k)=>a+o[k],0);let s=0;return ks.filter(k=>{const keep=s<tot*.75;s+=o[k];return keep})};
+ return n<15?{c:[],e:[],n}:{c:top(c),e:top(e),n}}
+function friendTag(k){const f=S.films[k];return S.friends.map(F=>{const r=F.rated[k],l=f&&f.fl&&f.fl.includes(F.id),nm=fnm(F);
+ return r>=4&&l?`${nm} gave it ${r}\u2605 and liked it`:r>=4?`${nm} gave it ${r}\u2605`:l?`${nm} liked it`:''}).filter(Boolean).join('|')}
+function profile(){
+ const T=TM,top=(pre,n,min,neg)=>Object.keys(T.W).filter(k=>k.startsWith(pre)&&T.C[k]>=min&&(neg?T.W[k]<0:T.W[k]>0)).sort((a,b)=>neg?T.W[a]-T.W[b]:T.W[b]-T.W[a]).slice(0,n).map(k=>k.slice(2));
+ const loved=shuffle(Object.keys(S.films).filter(k=>S.films[k].y&&(S.rated[k]>=4.5||(S.films[k].lk&&!(S.rated[k]<3.5))))).slice(0,45).map(ttl);
+ const low=shuffle(Object.keys(S.rated).filter(k=>S.rated[k]<=2&&S.films[k])).slice(0,12).map(ttl),u=usual(),gu=top('g:',5,1.5),gd=top('g:',3,1.5,true),di=top('d:',8,2);
+ return [gu.length?`Genres they rate above their average: ${gu.join(', ')}.${gd.length?` Below average: ${gd.join(', ')}.`:''}`:'',di.length?`Directors they rate highly: ${di.join(', ')}.`:'',
+  u.c.length?`Most of what they watch comes from ${u.c.join(', ')}, made in the ${u.e.join(', ')}.`:'',`Films they loved: ${loved.join('; ')||'none yet'}.`,low.length?`Films they disliked: ${low.join('; ')}.`:''].filter(Boolean).join('\n')}
+const STAIL=`For each film give:
+n: the title as Letterboxd lists it
+y: release year
+why: under 90 characters, spoken to them ("you"), naming a film or director they love when that helps, no spoilers
+wild: true only for the wildcards
+g: 1-3 genres, only from: ${GEN.join(', ')}
+rt: runtime in minutes
+d: director(s), comma separated
+c: main production country, short name
+l: original spoken language, English name
+m: 1-3 moods, only from: ${MOODS.join(', ')}
+t: a spoiler-free one-line hook under 90 characters
+Only real, released feature films. Reply with only a JSON array like [{"n":"Title","y":1999,"why":"...","wild":false,"g":["Drama"],"rt":110,"d":"Name","c":"USA","l":"English","m":["sad"],"t":"Hook"}].`;
+async function aiSuggest(seed,extra){
+ const u=usual(),skip=[...S.sug.map(x=>x.k),...Object.keys(S.dx).slice(-80)].filter(k=>S.films[k]).map(ttl);
+ const n=seed?14:24,w=seed?2:3,sf=seed&&S.films[seed];
+ const p=`You recommend films to one person, based on their Letterboxd history.
+${profile()}
+${sf?`They loved ${ttl(seed)}${S.rated[seed]?`, rated ${S.rated[seed]}\u2605`:''}${sf.lk?', and liked it':''}. Suggest ${n} films that share what makes it special: its tone, themes, style or the director's sensibility. Not just the same genre.`:`Suggest ${n} films they would probably love.`}
+${extra?`They also asked for: "${extra}". Respect any country, language or years in that.`:''}
+They must be films this person has most likely NOT seen: skip anything in the lists above${skip.length?` and these: ${skip.join('; ')}`:''}. Mix well-known and lesser-known films, and at most two by the same director.
+Make the last ${w} wildcards: outside their usual ${u.c.length?`countries (${u.c.join(', ')}) or decades (${u.e.join(', ')})`:'countries and decades'}, yet matching their taste in genre, mood or style. Set "wild": true on those.
+${STAIL}`;
+ const r=await askJSON(p,'default'),idx=knownIdx(),out=[],seen=new Set();
+ for(const o of Array.isArray(r)?r:[]){if(!o||!o.n)continue;const y=parseInt(o.y)||'';if(isKnown(idx,o.n,y))continue;
+  const k=addFilm({n:String(o.n),y});if(seen.has(k))continue;seen.add(k);const f=S.films[k];if(!f.ok)details(f,o);
+  out.push({k,why:String(o.why||'').slice(0,120),wild:!!o.wild})}
+ return out}
+function wildLocal(f,u){if(!f.ok||u.n<15)return '';const dc=f.y?decade(+f.y):'',oc=f.c&&!u.c.includes(f.c),od=dc&&!u.e.includes(dc);
+ const gs=f.g||[],g=gs.length?gs.reduce((a,x)=>a+(TM.W['g:'+x]||0),0)/gs.length:0;if(!(oc||od)||g<=0)return '';
+ return `Off your usual map: ${[oc?f.c:'',od?'the '+dc:''].filter(Boolean).join(', ')}. But it's your kind of ${gs.find(x=>(TM.W['g:'+x]||0)>0).toLowerCase()}.`}
+function friendCand(){const idx=knownIdx(),sc={};
+ S.friends.forEach(F=>{for(const k in F.rated)if(F.rated[k]>=4)sc[k]=(sc[k]||0)+F.rated[k]-3;
+  for(const k in S.films){const f=S.films[k];if(f.fl&&f.fl.includes(F.id))sc[k]=(sc[k]||0)+1}});
+ return Object.keys(sc).filter(k=>S.films[k]&&!isKnown(idx,S.films[k].n,S.films[k].y)).map(k=>({k,fs:sc[k]})).sort((a,b)=>b.fs-a.fs)}
+function mixWild(main,wild){const out=[];let w=0;main.forEach((x,i)=>{out.push(x);if(i%10===3&&wild[w])out.push(wild[w++])});if(!w&&wild[0])out.splice(Math.min(3,out.length),0,wild[0]);return out}
+let DM='you',dealingD=0;
+function setDM(m,go){DM=m;$$('#dmodes [data-dm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dm===m));$('#dseedRow').hidden=m!=='like';renderDisc();if(go)dDeal()}
+function seeds(){return Object.keys(S.films).filter(k=>S.rated[k]>=4.5||S.films[k].lk).sort((a,b)=>(S.rated[b]||4.4)-(S.rated[a]||4.4)||(S.films[b].lk?1:0)-(S.films[a].lk?1:0))}
+const deckD=Deck($('#deckD'),{seen:true,
+ onSwipe(it,v){
+  if(v===1){S.sug=S.sug.filter(x=>x.k!==it.k);S.sug.unshift({k:it.k,why:it.why||'',at:Date.now()});if(!S.watch.includes(it.k))S.watch.push(it.k);renderDisc();ui();renderFriend();save(true)}
+  else{S.dx[it.k]=v<0?'no':'seen';save()}},
+ onEnd(){deckD.show(msg('That\'s the deck',S.sug.length?`${S.sug.length} saved suggestion${S.sug.length>1?'s':''} so far.`:'Nothing caught your eye this round.','<button class="btn red" data-act="ddeal">Deal more</button>'))}});
+async function dDeal(){
+ const id=++dealingD,extra=$('#dmood').value.trim(),u=usual();let items=[];
+ if(DM!=='friends'&&!AI){deckD.show(msg('Claude suggestions need Claude','They turn on when this page runs inside Claude.',S.friends.length?'<button class="btn red" data-act="dfriends">Show friends\' favourites</button>':''));return}
+ try{
+  if(DM==='friends'){
+   if(!S.friends.length){deckD.show(msg('No friends yet','Add a friend\'s Letterboxd export in the Together tab, and the films they loved show up here.'));return}
+   let cand=friendCand();
+   if(!cand.length){deckD.show(msg('Nothing new from friends','Every film your friends rated 4\u2605 or more or liked is already on your watchlist, seen, or swiped away.'));return}
+   cand=cand.slice(0,70);
+   if(AI&&cand.some(c=>!S.films[c.k].ok)){deckD.show(busyMsg('Claude is looking up your friends\' favourites…'));await enrichKeys(cand.map(c=>c.k));if(id!==dealingD)return;save(true)}
+   const lf=moodFilter(extra,cand);if(lf.active){cand=lf.list;if(!cand.length){deckD.show(noMatch(lf));return}}
+   const sc=cand.map(c=>({k:c.k,p:pct(c.k,TM),tag:friendTag(c.k),s:pct(c.k,TM)+8*c.fs+Math.random()*8})).sort((a,b)=>b.s-a.s);
+   const wild=sc.slice(15).map(x=>({...x,why:wildLocal(S.films[x.k],u)})).filter(x=>x.why).slice(0,2).map(x=>({...x,tag:'Wildcard|'+x.tag}));
+   items=mixWild(sc.slice(0,15),wild)}
+  else{
+   const seed=DM==='like'?$('#dseed').value:'';if(DM==='like'&&!seed){deckD.show(msg('No favourites yet','Rate films 4.5\u2605 or more, or like them on Letterboxd, then import again.'));return}
+   deckD.show(busyMsg(seed?`Claude is finding films like ${esc(S.films[seed].n)}…`:'Claude is thinking about what you\'d love…'));
+   const r=await aiSuggest(seed,extra);if(id!==dealingD)return;
+   const sc=r.map(x=>({k:x.k,why:x.why,p:pct(x.k,TM),wild:x.wild,tag:x.wild?['Wildcard',friendTag(x.k)].filter(Boolean).join('|'):friendTag(x.k)}));
+   items=mixWild(sc.filter(x=>!x.wild).sort((a,b)=>b.p-a.p),sc.filter(x=>x.wild));save(true)}
+ }catch(e){aiErr(e);if(id===dealingD)deckD.show(msg('Couldn\'t get suggestions','Claude didn\'t answer this time. Try again in a minute.','<button class="btn red" data-act="ddeal">Try again</button>'));return}
+ if(id!==dealingD)return;
+ if(!items.length){deckD.show(msg('Nothing new this time','Everything suggested was already on your lists. Deal again for a fresh batch.','<button class="btn red" data-act="ddeal">Deal again</button>'));return}
+ deckD.load(items)}
+function renderDisc(){
+ const sel=$('#dseed'),cur=sel.value,ss=seeds().slice(0,300);
+ sel.innerHTML=ss.length?ss.map(k=>`<option value="${esc(k)}">${esc(ttl(k))}${S.rated[k]?' \u00b7 '+S.rated[k]+'\u2605':''}${S.films[k].lk?' \u00b7 \u2665':''}</option>`).join(''):'<option value="">No 4.5\u2605 or liked films yet</option>';
+ if(cur&&ss.includes(cur))sel.value=cur;
+ const L=S.sug.filter(x=>S.films[x.k]);$('#sugN').textContent=L.length;
+ $('#sugl').innerHTML=L.length?L.map(x=>row(x.k,pct(x.k,TM),x.why).replace(/<span><\/span><\/li>$/,`<button class="x" data-sugrm="${esc(x.k)}" aria-label="Remove ${esc(S.films[x.k].n)}">\u00d7</button></li>`)).join(''):'<li class="empty">Swipe right on a suggestion to keep it here.</li>';
+ const thin=!S.sample&&!TM.nl&&TM.nw<=TM.n;
+ $('#dnote').textContent=(DM==='friends'?'Films a friend rated 4\u2605 or more, or liked, that you haven\'t seen. ':AI?'Claude suggests films from your ratings, likes and watched films, then Filmder scores each against your taste. ':'Claude suggestions turn on when this page runs inside Claude; friends\' favourites work anywhere. ')+'About one card in ten is a wildcard from outside your usual countries and decades.'+(thin?' Import your Letterboxd export again so suggestions skip everything you\'ve watched.':'');swatches()}
+
+/* together: you plus any friends who are in tonight */
+let TG=null;
+const deckT=Deck($('#deckT'),{seen:false,
+ onSwipe(it,v){TG.votes[TG.turn][it.k]=v;if(TG.turn===0){S.swipes[it.k]={v,at:Date.now()};save()}},
+ onEnd(){if(TG.turn<TG.m.length-1){const nx=TG.m[TG.turn+1].name;$('#tctrl').hidden=true;$('#turn').textContent=`Hand over to ${nx}`;
+  deckT.show(msg(`${esc(nx)}'s turn`,'Pass the phone. Everyone\'s answers stay hidden until the end.',`<button class="btn red" data-act="tnext">I'm ${esc(nx)}, start</button>`))}else results()}});
+const fnm=F=>F.name||'Friend';
+const seenBy=(f,id)=>id==='me'?!!f.w:!!(f.fw&&f.fw.includes(id));
+function members(){return[{id:'me',name:'You',T:TM,watch:S.watch},...S.friends.filter(F=>F.on).map(F=>({id:F.id,name:fnm(F),T:TFS[F.id],watch:F.watch}))]}
+const names=a=>a.length<3?a.join(' and '):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+function groupCand(M){
+ const sets=M.map(m=>new Set(m.watch)),seen=new Set(S.seen);
+ return[...new Set(M.flatMap(m=>m.watch))].filter(k=>S.films[k]&&!seen.has(k)).map(k=>{
+  const f=S.films[k],ps=M.map(m=>pct(k,m.T)),lists=sets.filter(x=>x.has(k)).length,sb=M.filter(m=>seenBy(f,m.id)).map(m=>m.name);
+  const own=M.filter((m,i)=>sets[i].has(k)).map(m=>m.id==='me'?'your':m.name+"'s");
+  const tags=[lists===M.length?'On everyone\'s watchlist':`From ${names(own)} watchlist${own.length>1?'s':''}`,sb.length?`${names(sb)} ${sb.length==1&&sb[0]!=='You'?'has':'have'} seen it`:''].filter(Boolean);
+  return{k,ps,p:Math.max(1,Math.min(99,Math.round(ps.reduce((a,b)=>a+b,0)/ps.length-.35*(Math.max(...ps)-Math.min(...ps))+6*(lists-1)-10*sb.length))),tag:tags.join('|')}}).sort((x,y)=>y.p-x.p)}
+async function tStart(){
+ const M=members();if(M.length<2)return;
+ const mood=$('#tmood').value.trim(),n=+$('#tsize').value;let cand=groupCand(M);
+ $('#tres').hidden=true;$('#deckT').style.display='';let items=null;
+ const lf=moodFilter(mood,cand);if(lf.active){cand=lf.list;if(!cand.length){$('#tctrl').hidden=true;deckT.show(noMatch(lf));return}}
+ $('#tctrl').hidden=false;
+ if(AI&&mood){deckT.show(busyMsg(`Claude is finding films for all ${M.length} of you…`));$('#turn').textContent='Dealing…';
+  try{items=await aiPick(mood,cand.slice(0,250),`${M.length} friends are choosing one film to watch together. ${M.map(m=>tasteNote(m.T,m.name==='You'?'Person 1':m.name)).join(' ')} The match % is their combined match, lowered when they disagree; the last column says whose watchlist each film comes from and who has seen it; prefer films nobody has seen.`,n)}catch(e){aiErr(e)}}
+ if(!items||!items.length)items=localPick(mood,cand,n);
+ TG={items,m:M,votes:M.map(()=>({})),turn:0};$('#turn').textContent=`You first, then ${names(M.slice(1).map(m=>m.name))}`;deckT.load(items)}
+function results(){
+ $('#tctrl').hidden=true;$('#turn').textContent='Your results';$('#deckT').innerHTML='';$('#deckT').style.display='none';
+ const N=TG.m.length,sc=TG.items.map(it=>{const yes=TG.m.filter((m,i)=>TG.votes[i][it.k]>0).map(m=>m.name);return{...it,y:yes.length,yes}});
+ const all=sc.filter(x=>x.y===N).sort((a,b)=>b.p-a.p),most=sc.filter(x=>x.y<N&&x.y>=Math.max(2,Math.ceil(N/2))).sort((a,b)=>b.y-a.y||b.p-a.p),some=sc.filter(x=>x.y>0&&x.y<Math.max(2,Math.ceil(N/2))).sort((a,b)=>b.y-a.y||b.p-a.p);
+ const who=x=>`${names(x.yes)} said yes. ${(x.tag||'').split('|')[0]}`;
+ const r=$('#tres');r.hidden=false;
+ r.innerHTML=`<h3>${N>2?'Everyone':'You both'} said yes <span class="cnt">${all.length}</span></h3><ol class="short" id="tboth">${all.length?all.map(x=>row(x.k,x.p,(x.tag||'').replace(/\|/g,'. '))).join(''):'<li class="empty">Nothing everyone agreed on this round. See the closest calls below, or deal a new deck.</li>'}</ol>
+ ${N>2?`<h3>Most of you said yes</h3><ol class="short">${most.length?most.map(x=>row(x.k,x.p,who(x))).join(''):'<li class="empty">None.</li>'}</ol>`:''}
+ <h3>${N>2?'A few said yes':'One of you said yes'}</h3><ol class="short">${some.length?some.map(x=>row(x.k,x.p,who(x))).join(''):'<li class="empty">None.</li>'}</ol>
+ <div class="srow"><button class="btn red" data-act="tspin" ${all.length||most.length?'':'disabled'}>Pick one for the group</button><button class="btn ghost" data-act="tnew">New deck</button></div>`;
+ TG.both=all.length?all:most}
+async function loadFriend(files,id){
+ try{const d=await readExport(files);if(!d.watch.length&&!d.rated.length&&!d.watched.length)throw 0;
+  if(S.friends.some(F=>F.sample)){S.friends=S.friends.filter(F=>!F.sample);for(const k in S.films){const f=S.films[k];for(const x of ['fw','fl'])if(f[x])f[x]=f[x].filter(i=>!/^s\d$/.test(i))}}
+  let F=id&&S.friends.find(F=>F.id===id);
+  if(!F){const m=(files[0]&&files[0].name||'').match(/letterboxd-(.+?)-\d{4}-\d{2}/i);F={id:'f'+Date.now().toString(36),name:m?m[1].slice(0,30):`Friend ${S.friends.length+1}`,on:true,watch:[],rated:{}};S.friends.push(F)}
+  F.watch=[...new Set(d.watch.map(addFilm))];F.rated={};d.rated.forEach(r=>F.rated[addFilm(r)]=r.r);flagsFriend(d,F.id);
+  prune();retaste();renderAll();save(true);$('#fstat').textContent=`Loaded ${fnm(F)}: ${F.watch.length} on their watchlist, ${d.watched.length} watched, ${d.rated.length} rated, ${d.liked.length} liked. You can rename them above.`;enrich()}
+ catch(e){$('#fstat').textContent='That file didn\'t look like a Letterboxd export. Use the ZIP from Settings, Data, Export your data.'}}
+function renderFriend(){
+ const L=S.friends,wcount=id=>{let n=0;for(const k in S.films){const f=S.films[k];if(f.fw&&f.fw.includes(id))n++}return n};
+ const ed=document.activeElement&&document.activeElement.classList.contains('fnm')?document.activeElement.dataset.nm:null;
+ if(!ed)$('#flist').innerHTML=`<li><input type="checkbox" checked disabled aria-label="You"><span class="me">You</span><span></span><span></span><small>${S.watch.length} on your watchlist, ${TM.nw} watched</small></li>`+
+  L.map(F=>`<li class="${F.on?'':'off'}"><input type="checkbox" data-on="${esc(F.id)}" ${F.on?'checked':''} aria-label="${esc(fnm(F))} is watching tonight"><input class="fnm" data-nm="${esc(F.id)}" value="${esc(F.name)}" maxlength="30" aria-label="Friend's name"><label class="btn ghost up">Update<input type="file" data-up="${esc(F.id)}" accept=".zip,.csv" multiple></label><button class="x" data-del="${esc(F.id)}" aria-label="Remove ${esc(fnm(F))}">\u00d7</button><small>${F.watch.length} on their watchlist, ${wcount(F.id)} watched, ${S.watch.filter(k=>F.watch.includes(k)).length} also on yours</small></li>`).join('');
+ const M=members();$('#fsample').hidden=!L.some(F=>F.sample);$('#tstart').disabled=M.length<2;
+ $('#tstart').textContent=M.length>2?`Start swiping, ${M.length} people`:'Start swiping';
+ if(!L.length)$('#fstat').textContent='Add a friend\'s Letterboxd export to start.';
+ renderGroupTaste(M)}
+function renderGroupTaste(M){
+ const box=$('#gtaste');if(M.length<2){box.innerHTML='';return}
+ const gs=new Set(M.flatMap(m=>Object.keys(m.T.W).filter(k=>k.startsWith('g:')&&m.T.C[k]>=1.5)));
+ const rows=[...gs].map(g=>{const ws=M.map(m=>m.T.W[g]||0);return{l:g.slice(2),w:ws.reduce((a,b)=>a+b,0)/ws.length,ws,sp:Math.max(...ws)-Math.min(...ws)}});
+ if(!rows.length){box.innerHTML='';return}
+ const top=rows.slice().sort((a,b)=>b.w-a.w).slice(0,6),mx=Math.max(.3,...top.map(x=>Math.abs(x.w)));
+ const split=rows.filter(x=>x.sp>.3).sort((a,b)=>b.sp-a.sp).slice(0,3).map(x=>{const hi=M[x.ws.indexOf(Math.max(...x.ws))].name,lo=M[x.ws.indexOf(Math.min(...x.ws))].name;return `${x.l.toLowerCase()} (${hi==='You'?'you like':hi+' likes'} it, ${lo==='You'?'you don’t':lo+' doesn’t'})`});
+ box.innerHTML=`<h3>Your group's combined taste</h3>`+top.map(x=>`<div class="bar"><span class="bl">${esc(x.l)}</span><span class="tr"><i class="${x.w>=0?'p':'n'}" style="${x.w>=0?'left':'right'}:50%;width:${(Math.abs(x.w)/mx*50).toFixed(1)}%"></i></span><span class="bv">${x.w>=0?'+':'\u2212'}${Math.abs(x.w).toFixed(2)}\u2605</span></div>`).join('')+
+  `<p class="hint">Averaged across ${names(M.map(m=>m.name==='You'?'you':m.name))}.${split.length?' Split on '+esc(split.join('; '))+'.':''} Group match scores drop when you disagree.</p>`}
+
+/* taste page */
+function renderTaste(){
+ const T=TM,list=(pre,min)=>Object.keys(T.W).filter(k=>k.startsWith(pre)&&T.C[k]>=min).map(k=>({l:k.slice(2),w:T.W[k]})).sort((a,b)=>b.w-a.w);
+ const bars=(L,el)=>{const mx=Math.max(.4,...L.map(x=>Math.abs(x.w)));$(el).innerHTML=L.length?L.map(x=>`<div class="bar"><span class="bl" title="${esc(x.l)}">${esc(x.l)}</span><span class="tr"><i class="${x.w>=0?'p':'n'}" style="${x.w>=0?'left':'right'}:50%;width:${(Math.abs(x.w)/mx*50).toFixed(1)}%"></i></span><span class="bv">${x.w>=0?'+':'−'}${Math.abs(x.w).toFixed(2)}★</span></div>`).join(''):'<p class="hint">Not enough rated films yet.</p>'};
+ const g=list('g:',1.5),ds=list('d:',2),de=list('e:',1.2).sort((a,b)=>parseInt(a.l)-parseInt(b.l));
+ bars(g.slice(0,10),'#tg');bars(ds.length>8?[...ds.slice(0,5),...ds.slice(-3)]:ds,'#td');bars(de,'#te');bars(list('c:',1.2).slice(0,8),'#tc');bars(list('l:',1.2).slice(0,8),'#tl');
+ $('#tasteH').textContent=g.length>1?`You rate ${g[0].l.toLowerCase()} above your average, ${g[g.length-1].l.toLowerCase()} below`:'Import your ratings to see your taste';
+ const enr=Object.keys(S.rated).filter(k=>S.films[k]&&S.films[k].ok).length;
+ $('#tasteM').textContent=`Built from ${T.n} ratings (${enr} with details so far, average ${T.mu.toFixed(1)}★), ${T.nw} watched films and ${T.nl} likes. Bars show how many stars above or below your average each one runs.`;
+ const top=S.watch.filter(k=>S.films[k]&&!S.seen.includes(k)).map(k=>({k,p:pct(k,TM)})).sort((a,b)=>b.p-a.p).slice(0,8);
+ const gc={};let nw=0;for(const k in S.films){const f=S.films[k];if(f.w&&f.ok){nw++;(f.g||[]).forEach(g=>gc[g]=(gc[g]||0)+(f.lk?2:1))}}
+ const gl=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,8),gm=gl.length?gl[0][1]:1;
+ $('#tmostH').textContent=nw?`Genres across ${nw} films you've watched, with liked films counting double. This pulls your match scores toward what you actually choose.`:'Import your Letterboxd export to see what you watch most.';
+ $('#tmost').innerHTML=gl.map(([g,c])=>`<div class="bar"><span class="bl">${esc(g)}</span><span class="tr cnt"><i class="w" style="width:${(c/gm*100).toFixed(1)}%"></i></span><span class="bv">${c}</span></div>`).join('');
+ $('#ttop').innerHTML=top.map(x=>row(x.k,x.p,S.films[x.k].t||'')).join('');swatches()}
+
+/* import */
+let JZ=null;
+function jszip(){return JZ||(JZ=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=()=>res(window.JSZip);s.onerror=()=>{JZ=null;rej(new Error('zip'))};document.head.appendChild(s)}))}
+function csv(t){const rows=[];let r=[],f='',q=false;t=t.replace(/^﻿/,'');
+ for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'){r.push(f);rows.push(r);r=[];f=''}else if(c!='\r')f+=c}
+ if(f||r.length){r.push(f);rows.push(r)}const h=(rows.shift()||[]).map(x=>x.trim());
+ return rows.filter(x=>x.length>1).map(x=>Object.fromEntries(h.map((k,j)=>[k,x[j]])))}
+async function readExport(files){
+ const out={};
+ for(const f of files){
+  if(/\.zip$/i.test(f.name)){const Z=await jszip(),z=await Z.loadAsync(f);
+   const fs=Object.values(z.files).filter(x=>!x.dir&&!/(^|\/)(deleted|orphaned)\//i.test(x.name)),nm=x=>x.name.toLowerCase();
+   for(const [want,as] of [['watchlist.csv','watchlist.csv'],['ratings.csv','ratings.csv'],['watched.csv','watched.csv'],['likes/films.csv','likes.csv']]){
+    const e=fs.find(x=>nm(x)===want)||fs.find(x=>nm(x).endsWith('/'+want)&&!/(^|\/)lists\//.test(nm(x)));if(e)out[as]=await e.async('string')}}
+  else if(/\.csv$/i.test(f.name)){const n=f.name.toLowerCase();out[n==='films.csv'?'likes.csv':n]=await f.text()}}
+ const rows=nm=>out[nm]?csv(out[nm]):[];
+ const watch=rows('watchlist.csv').map(r=>({n:r.Name,y:r.Year,u:r['Letterboxd URI']})).filter(r=>r.n);
+ const rated=rows('ratings.csv').map(r=>({n:r.Name,y:r.Year,u:r['Letterboxd URI'],r:parseFloat(r.Rating)})).filter(r=>r.n&&r.r>0);
+ const watched=rows('watched.csv').map(r=>({n:r.Name,y:r.Year,u:r['Letterboxd URI']})).filter(r=>r.n);
+ const liked=rows('likes.csv').map(r=>({n:r.Name,y:r.Year,u:r['Letterboxd URI']})).filter(r=>r.n);
+ return{watch,rated,watched,liked}}
+function addFilm(r){const k=key(r.n,r.y);if(!S.films[k])S.films[k]={k,n:String(r.n).slice(0,200),y:String(r.y||'').slice(0,4),ok:false};if(r.u&&/^https:\/\//.test(r.u))S.films[k].u=String(r.u).slice(0,200);return k}
+function prune(){const keep=new Set([...S.watch,...Object.keys(S.rated),...S.friends.flatMap(F=>[...F.watch,...Object.keys(F.rated)]),...S.short.map(x=>x.k)]);
+ for(const k in S.films){const f=S.films[k];if(f.fw&&!f.fw.length)delete f.fw;if(f.fl&&!f.fl.length)delete f.fl;if(!keep.has(k)&&!f.w&&!f.lk&&!f.fw&&!f.fl)delete S.films[k]}}
+function flagsFriend(d,id){const add=(k,x)=>{const f=S.films[k];f[x]=[...new Set([...(f[x]||[]),id])]};
+ for(const k in S.films)for(const x of ['fw','fl']){const f=S.films[k];if(f[x])f[x]=f[x].filter(i=>i!==id)}
+ d.watched.forEach(r=>add(addFilm(r),'fw'));d.rated.forEach(r=>add(addFilm(r),'fw'));d.liked.forEach(r=>add(addFilm(r),'fl'))}
+function flags(d,wf,lf){for(const k in S.films){delete S.films[k][wf];delete S.films[k][lf]}d.watched.forEach(r=>S.films[addFilm(r)][wf]=1);d.rated.forEach(r=>S.films[addFilm(r)][wf]=1);d.liked.forEach(r=>S.films[addFilm(r)][lf]=1)}
+async function loadMine(files){
+ $('#istat').textContent='Reading your export…';
+ try{const d=await readExport(files);if(!d.watch.length&&!d.rated.length&&!d.watched.length)throw 0;
+  if(S.sample)S=blank();
+  S.watch=[...new Set(d.watch.map(addFilm))];S.rated={};d.rated.forEach(r=>S.rated[addFilm(r)]=r.r);
+  const w=new Set(d.watched.map(r=>key(r.n,r.y)));S.watch=S.watch.filter(k=>!w.has(k));S.sug=S.sug.filter(x=>S.films[x.k]&&!w.has(x.k)&&!(x.k in S.rated));S.watch=[...new Set([...S.watch,...S.sug.map(x=>x.k)])];S.seen=S.seen.filter(k=>S.watch.includes(k));
+  S.short=S.short.filter(x=>S.watch.includes(x.k));flags(d,'w','lk');
+  prune();retaste();renderAll();save(true);
+  $('#istat').textContent=`Loaded ${S.watch.length} films from your watchlist, ${d.watched.length} watched films, ${d.rated.length} ratings and ${d.liked.length} likes.`+(AI?'':' Film details need Claude, which isn\'t available in this view, so matching uses titles only.');
+  enrich();deal()}
+ catch(e){$('#istat').textContent=e&&e.message==='zip'?'Couldn\'t load the unzip tool. Unzip the export and drop watchlist.csv and ratings.csv instead.':'That didn\'t look like a Letterboxd export. Use the ZIP from Settings, Data, Export your data.'}}
+
+/* real posters: only in the installed desktop app, which may download files */
+let DK=null,POSTERS=false,CURL='curl',HOME='',TMDB='';let PMAP=null;const PC={},PV={},PDIR='ReelPick/posters',UA='Filmder/1.0 (personal film picker)';
+const fnv=t=>{let h=2166136261;for(const c of t){h^=c.codePointAt(0);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
+function run(args){return new Promise(res=>{let out='',done=false;const fin=()=>{if(!done){done=true;res(out)}};
+ try{const p=DK.childProcess.spawn(CURL,args);p.stdout.on('data',c=>out+=c);p.on('error',fin);p.on('close',fin);p.on('exit',()=>setTimeout(fin,300))}catch(e){fin()}})}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* one Wikipedia request at a time, spaced out, backing off when it says "too many requests" */
+let wchain=Promise.resolve(),wnext=0,dchain=Promise.resolve(),dnext=0;
+function gate(fn,which){const p=(which?dchain:wchain).then(async()=>{const w=(which?dnext:wnext)-Date.now();if(w>0)await sleep(w);try{return await fn()}finally{const t=Date.now()+(which?350:1100);if(which)dnext=Math.max(dnext,t);else wnext=Math.max(wnext,t)}});
+ const q=p.catch(()=>{});if(which)dchain=q;else wchain=q;return p}
+async function wapi(params){
+ for(let a=0;a<5;a++){const t=await gate(()=>run(['-sL','--max-time','25','-A',UA,'--data-binary',new URLSearchParams(params).toString(),'https://en.wikipedia.org/w/api.php']));
+  try{const j=JSON.parse(t);if(j&&!j.error)return j}catch(e){}wnext=Math.max(wnext,Date.now()+4000*2**a)}
+ return null}
+const isFilm=p=>p&&p.thumbnail&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(p.thumbnail.source)&&/\b(film|movie)\b/i.test(p.description||'');
+const WQ=[];let wbusy=false;
+function wikiBatch(f){return new Promise(res=>{WQ.push({f,res});if(!wbusy)wflush()})}
+async function wflush(){wbusy=true;
+ while(WQ.length){const B=WQ.splice(0,16),cand=[];
+  B.forEach(x=>{const n=x.f.n,y=String(x.f.y||'');x.t=[y?`${n} (${y} film)`:'',`${n} (film)`,n].filter(Boolean);cand.push(...x.t)});
+  const j=await wapi({action:'query',format:'json',formatversion:'2',redirects:'1',prop:'pageimages|description',piprop:'thumbnail',pithumbsize:'500',pilicense:'any',titles:[...new Set(cand)].join('|')});
+  if(!j){B.forEach(x=>x.res(null));continue}
+  const q=j.query||{},pages={};(q.pages||[]).forEach(p=>pages[p.title]=p);
+  const go=t=>{for(const r of q.normalized||[])if(r.from===t)t=r.to;for(const r of q.redirects||[])if(r.from===t)t=r.to;return pages[t]};
+  B.forEach(x=>{const p=x.t.map(go).find(isFilm);x.res(p?p.thumbnail.source:'')})}
+ wbusy=false}
+async function wikiSearch(f){const y=String(f.y||'');
+ const j=await wapi({action:'query',format:'json',formatversion:'2',generator:'search',gsrlimit:'5',prop:'pageimages|description',piprop:'thumbnail',pithumbsize:'500',pilicense:'any',gsrsearch:`${f.n} ${y} film`});
+ if(!j)return null;
+ const nm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim().replace(/^the /,'');
+ const ps=((j.query||{}).pages||[]).sort((a,b)=>a.index-b.index).filter(isFilm);
+ const p=ps.find(p=>nm(p.title.replace(/\s*\([^)]*\)$/,''))===nm(f.n)&&(!y||(p.description||'').includes(y)||p.title.includes(y)))||ps.find(p=>nm(p.title.replace(/\s*\([^)]*\)$/,''))===nm(f.n));
+ return p?p.thumbnail.source:''}
+async function tmdbFind(f){const y=String(f.y||''),v3=/^[0-9a-f]{32}$/i.test(TMDB),q=`query=${encodeURIComponent(f.n)}${y?'&year='+y:''}`;
+ for(let a=0;a<3;a++){const t=await gate(()=>run(['-sL','--max-time','15','-A',UA,...(v3?[]:['-H','Authorization: Bearer '+TMDB]),`https://api.themoviedb.org/3/search/movie?${q}${v3?'&api_key='+TMDB:''}`]),1);
+  try{const j=JSON.parse(t);if(!j.results)return null;const m=j.results.find(r=>r.poster_path);return m&&/^\/[\w.-]+$/.test(m.poster_path)?'https://image.tmdb.org/t/p/w500'+m.poster_path:''}catch(e){await sleep(3000*(a+1))}}
+ return null}
+/* url, '' when every source answered and none has a poster, null when a source failed (try again later) */
+async function findPoster(f){let err=false;
+ if(TMDB){const u=await tmdbFind(f);if(u)return u;if(u===null)err=true}
+ let u=await wikiBatch(f);if(u)return u;if(u===null)err=true;
+ u=await wikiSearch(f);if(u)return u;if(u===null)err=true;
+ return err?null:''}
+const sniff=b=>b.startsWith('/9j/')?'image/jpeg':b.startsWith('iVBOR')?'image/png':b.startsWith('UklGR')?'image/webp':b.startsWith('R0lG')?'image/gif':'';
+async function readImg(file){const b=await DK.fs.readFile(file,'base64'),m=sniff(b);return m&&b.length>800?`data:${m};base64,${b}`:''}
+async function download(url,file){for(let a=0;a<3;a++){await gate(()=>run(['-sL','--max-time','30','-A',UA,'-o',file,url]),1);
+ const u=await DK.fs.exists(file)?await readImg(file):'';if(u)return u;await DK.fs.rm(file,{force:true}).catch(()=>{});dnext=Math.max(dnext,Date.now()+5000*(a+1))}return ''}
+function getPoster(k){
+ if(PMAP)return Promise.resolve(PMAP[k]?'posters/'+PMAP[k]:'');
+ if(!POSTERS||!S.films[k])return Promise.resolve('');if(k in PC)return PC[k];
+ return PC[k]=(async()=>{const f=S.films[k],h=fnv(k),file=`${HOME}/${PDIR}/${h}.img`,miss=`${HOME}/${PDIR}/${h}.${TMDB?'miss-t':'miss'}`;
+  try{if(await DK.fs.exists(file)){const u=await readImg(file);if(u)return u;await DK.fs.rm(file,{force:true}).catch(()=>{})}
+   if(await DK.fs.exists(miss))return '';
+   const url=await findPoster(f);
+   if(url===null){delete PC[k];return ''}
+   if(!url){await DK.fs.writeFile(miss,'');return ''}
+   const u=await download(url,file);if(!u)delete PC[k];return u}catch(e){delete PC[k];return ''}})().then(u=>(PV[k]=u))}
+function posterOn(el,k){if(!POSTERS)return;getPoster(k).then(u=>{if(!u||el.classList.contains('hasimg'))return;const im=document.createElement('img');im.className='pimg';im.alt='';im.src=u;el.prepend(im);el.classList.add('hasimg')})}
+function swatches(){if(!POSTERS)return;$$('.short li[data-k]').forEach(li=>getPoster(li.dataset.k).then(u=>{const sw=li.querySelector('.sw');if(u&&sw){sw.style.backgroundImage=`url("${u}")`;sw.classList.add('img')}}))}
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ const bg=g.createRadialGradient(128,90,10,128,128,180);bg.addColorStop(0,'#8a1419');bg.addColorStop(1,'#1a0705');g.fillStyle=bg;g.fillRect(0,0,256,256);
+ const T=[56,200],B=[82,174],y0=112,y1=236,n=7;
+ g.save();g.beginPath();g.moveTo(T[0],y0);g.lineTo(T[1],y0);g.lineTo(B[1],y1);g.lineTo(B[0],y1);g.closePath();g.clip();
+ g.fillStyle='#fbf3e2';g.fillRect(0,y0,256,y1-y0);g.fillStyle='#d3232b';
+ for(let i=0;i<n;i+=2){const a=T[0]+(T[1]-T[0])*i/n,b=T[0]+(T[1]-T[0])*(i+1)/n,p=B[0]+(B[1]-B[0])*i/n,q=B[0]+(B[1]-B[0])*(i+1)/n;g.beginPath();g.moveTo(a,y0);g.lineTo(b,y0);g.lineTo(q,y1);g.lineTo(p,y1);g.closePath();g.fill()}
+ const sh=g.createLinearGradient(56,0,200,0);sh.addColorStop(0,'rgba(0,0,0,.28)');sh.addColorStop(.45,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.32)');g.fillStyle=sh;g.fillRect(0,y0,256,y1-y0);g.restore();
+ const P=[[70,104,20],[98,92,22],[128,86,24],[158,92,22],[186,104,20],[84,74,18],[114,64,20],[144,64,20],[172,76,18],[128,44,18],[100,46,15],[156,46,15]];
+ for(const[x,y,r]of P){const k=g.createRadialGradient(x-r*.35,y-r*.35,2,x,y,r);k.addColorStop(0,'#fffaf0');k.addColorStop(.7,'#f6dfa6');k.addColorStop(1,'#d9a64e');g.fillStyle=k;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+ g.fillStyle='#b81c24';g.fillRect(52,108,152,10);g.fillStyle='rgba(255,255,255,.25)';g.fillRect(52,108,152,3);
+ return c.toDataURL('image/png')}
+{const lk=document.createElement('link');lk.rel='icon';try{lk.href=drawIcon()}catch(e){};document.head.append(lk)}
+async function posterPanel(){
+ const b=$('#pbody');
+ if(PMAP){b.innerHTML=`<p>This copy includes posters for ${Object.keys(PMAP).length} films. Films added later show a coloured card.</p>`;return}
+ if(POSTERS){const n=S.watch.length;b.innerHTML=`<p>Posters are on. They download as you browse and are kept on this computer, in your home folder under ReelPick, posters.</p>
+  <label for="tmdb">TMDB key (optional, finds posters more reliably than Wikipedia)</label><div class="mrow"><input id="tmdb" autocomplete="off" placeholder="Paste a free key from themoviedb.org"><button class="btn ghost" data-act="tmdb">Save key</button></div>
+  <div class="srow"><button class="btn red" data-act="pall">Get posters for all ${n} watchlist films</button><button class="btn ghost" data-act="pretry">Try again for missing posters</button></div><p class="hint" id="pstat"></p>`;
+  $('#tmdb').value=TMDB?'Saved':'';return}
+ if(DK&&DK.fs){const st=await DK.permissions.state('full-access').catch(()=>'unavailable');
+  b.innerHTML=st==='denied'?'<p>Filmder isn\'t allowed to download files.</p><button class="btn ghost" data-act="pmanage">Change permissions</button>':st==='unavailable'?'<p>Downloads are turned off for this app on this computer, so posters can\'t load.</p>':'<p>Filmder will ask for permission to run programs and save files. It uses that only to download posters with curl and keep them in a ReelPick folder in your home folder.</p><button class="btn red" data-act="pon">Turn on posters</button>';return}
+ const st=DK&&DK.install?await DK.install.state().catch(()=>'unavailable'):'unavailable';
+ b.innerHTML=`<p>Pages on claude.ai can't load pictures from other sites. Installed as an app on your computer, Filmder can download real posters from Wikipedia, or from TMDB if you add a free key.</p>${st==='available'?'<button class="btn red" data-act="pinstall">Install Filmder as an app</button>':st==='installed'&&DK.install.open?'<button class="btn red" data-act="popen">Open the Filmder app</button>':'<p class="hint">Open this page in the Claude desktop app to install it.</p>'}`}
+async function postersOn(ask){
+ try{const r=ask?await DK.permissions.request(['full-access']):{'full-access':await DK.permissions.state('full-access')};
+  if(r['full-access']!=='granted'){posterPanel();return}
+  CURL=(await DK.os.platform())==='win32'?'curl.exe':'curl';HOME=(await DK.os.homedir()).replace(/\\/g,'/');
+  await DK.fs.mkdir(`${HOME}/${PDIR}`,{recursive:true});TMDB=(await DK.fs.readFile(`${HOME}/ReelPick/tmdb-key.txt`,'utf8').catch(()=>'')).trim();
+  POSTERS=true;try{localStorage.setItem('reelpick-posters','1')}catch(e){}
+  posterPanel();$$('.card').forEach(el=>posterOn(el,el.dataset.k));swatches()}
+ catch(e){$('#pbody').innerHTML=`<p>Couldn't turn on posters: ${esc(e&&e.message||e)}</p>`}}
+let pall=false;
+async function allPosters(retry){if(pall)return;pall=true;const ks=S.watch.slice(),st=$('#pstat');
+ if(retry)for(const k of ks)if(!PV[k]){delete PC[k];delete PV[k];const h=fnv(k);for(const x of ['miss','miss-t'])await DK.fs.rm(`${HOME}/${PDIR}/${h}.${x}`,{force:true}).catch(()=>{})}
+ let d=0;const show=()=>st.textContent=`${d} of ${ks.length} checked, ${ks.filter(k=>PV[k]).length} posters found. This takes a few minutes; Wikipedia is asked gently.`;show();
+ await Promise.all(ks.map(k=>getPoster(k).then(()=>{d++;show()})));
+ const found=ks.filter(k=>PV[k]).length,failed=ks.filter(k=>!(k in PC)).length;pall=false;
+ st.textContent=`Done: posters for ${found} of ${ks.length} films.`+(failed?` ${failed} couldn't be reached this time; press Try again in a few minutes.`:'')+(found<ks.length&&!TMDB?' A TMDB key finds most of the rest.':'')}
+
+/* shell */
+function ui(){
+ $('#src').textContent=S.sample?'Sample watchlist. Import yours to make it your own.':`${S.watch.length} on your watchlist, ${TM.nw} watched, ${TM.n} rated, ${TM.nl} liked`+(TM.nl||TM.nw>TM.n?'':'. Import your Letterboxd export again to bring in your watched films and likes.');
+ $('#aiNote').textContent=AI?'Claude reads your mood and picks from your watchlist.':'Matching your mood by keywords. Claude picks turn on when this page runs inside Claude.';
+ const miss=AI?missing().length:0;$('#enrichBtn').hidden=!miss||enriching;$('#enrichBtn').textContent=`Look up details for ${miss} films`;
+ $('#resetBtn').hidden=S.sample;nudge()}
+function renderAll(){ui();renderShort();renderFriend();renderTaste();renderDisc()}
+function route(){const h=(location.hash||'#tonight').slice(1),v=['tonight','discover','together','taste','import'].includes(h)?h:'tonight';
+ $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v))}
+
+$('#moodf').addEventListener('submit',e=>{e.preventDefault();deal()});
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#mood').value=b.dataset.m;deal()});
+$('#pNo').onclick=()=>deckP.swipe(-1);$('#pYes').onclick=()=>deckP.swipe(1);$('#pSeen').onclick=()=>deckP.swipe(0);
+$('#tNo').onclick=()=>deckT.swipe(-1);$('#tYes').onclick=()=>deckT.swipe(1);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('#modal').hidden){$('#modal').hidden=true;return}
+ if(/input|select|textarea/i.test(e.target.tagName)||!$('#modal').hidden)return;
+ const d=!$('#v-tonight').hidden?deckP:!$('#v-discover').hidden?deckD:!$('#v-together').hidden?deckT:null;if(!d||!d.live)return;
+ if(e.key==='ArrowRight'){e.preventDefault();d.swipe(1)}else if(e.key==='ArrowLeft'){e.preventDefault();d.swipe(-1)}else if(e.key==='ArrowUp'&&d!==deckT){e.preventDefault();d.swipe(0)}});
+document.addEventListener('click',e=>{
+ if(e.target.closest('a[href]'))return;
+ const a=e.target.closest('[data-act]');
+ if(a){const act=a.dataset.act;
+  if(act==='deal')deal();
+  if(act==='ddeal')dDeal();
+  if(act==='dfriends')setDM('friends',true);
+  if(act==='tnext'){TG.turn++;$('#tctrl').hidden=false;$('#turn').textContent=`${TG.m[TG.turn].name}'s turn`;deckT.load(TG.items)}
+  if(act==='tspin')spin(TG.both,$('#tboth'));
+  if(act==='tnew'){$('#tres').hidden=true;$('#deckT').style.display='';tStart()}
+  if(act==='pon')postersOn(true);
+  if(act==='pall')allPosters(false);
+  if(act==='pretry')allPosters(true);
+  if(act==='pmanage')DK.permissions.manage().then(posterPanel).catch(()=>{});
+  if(act==='pinstall')DK.install.request().then(posterPanel).catch(()=>{});
+  if(act==='popen')DK.install.open().catch(()=>{});
+  if(act==='tmdb'){const v=$('#tmdb').value.trim();if(v&&v!=='Saved'&&/^[\w.-]{20,400}$/.test(v)){DK.fs.writeFile(`${HOME}/ReelPick/tmdb-key.txt`,v,'utf8').then(()=>{TMDB=v;for(const k in PV)if(!PV[k]){delete PC[k];delete PV[k]}$('#tmdb').value='Saved'})}}
+  return}
+ const sr=e.target.closest('[data-sugrm]');if(sr){const k=sr.dataset.sugrm;S.sug=S.sug.filter(x=>x.k!==k);S.watch=S.watch.filter(x=>x!==k);S.short=S.short.filter(x=>x.k!==k);renderAll();save();return}
+ const sl=e.target.closest('#sugl li[data-k]');if(sl){const k=sl.dataset.k,s=S.sug.find(x=>x.k===k);openPick({k,why:s?s.why:'',p:pct(k,TM)},null);return}
+ const rm=e.target.closest('[data-rm]');if(rm){S.short.splice(+rm.dataset.rm,1);renderShort();save();return}
+ const li=e.target.closest('.short li[data-k]');if(li&&!spinning){const k=li.dataset.k,s=S.short.find(x=>x.k===k);openPick({k,why:s?s.why:'',p:pct(k,TM)},null)}});
+$('#spin').onclick=()=>spin();
+$('#dNo').onclick=()=>deckD.swipe(-1);$('#dYes').onclick=()=>deckD.swipe(1);$('#dSeen').onclick=()=>deckD.swipe(0);
+$('#discf').addEventListener('submit',e=>{e.preventDefault();dDeal()});
+$('#dmodes').addEventListener('click',e=>{const b=e.target.closest('[data-dm]');if(b)setDM(b.dataset.dm,true)});
+$('#dseed').addEventListener('change',()=>dDeal());
+$('#clearShort').onclick=()=>{S.short=[];renderShort();save()};
+$('#mclose').onclick=()=>$('#modal').hidden=true;
+$('#magain').onclick=()=>{$('#modal').hidden=true;if(again2)again2();else spin()};
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
+$('#tstart').onclick=()=>{$('#deckT').style.display='';tStart()};
+$('#flist').addEventListener('input',e=>{const id=e.target.dataset.nm;if(!id)return;const F=S.friends.find(F=>F.id===id);if(F){F.name=e.target.value.trim().slice(0,30);save();renderGroupTaste(members())}});
+$('#flist').addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.on){const F=S.friends.find(F=>F.id===t.dataset.on);if(F){F.on=t.checked;save();renderFriend()}}
+ if(t.dataset.up&&t.files.length){loadFriend([...t.files],t.dataset.up)}});
+$('#flist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+ if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Remove?';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='×'}},4000);return}
+ const id=b.dataset.del;S.friends=S.friends.filter(F=>F.id!==id);for(const k in S.films){const f=S.films[k];for(const x of ['fw','fl'])if(f[x])f[x]=f[x].filter(i=>i!==id)}prune();retaste();renderFriend();save(true)});
+const drop=(lab,input,fn)=>{input.addEventListener('change',()=>{if(input.files.length)fn([...input.files]);input.value=''});
+ lab.addEventListener('dragover',e=>{e.preventDefault();lab.classList.add('over')});lab.addEventListener('dragleave',()=>lab.classList.remove('over'));
+ lab.addEventListener('drop',e=>{e.preventDefault();lab.classList.remove('over');if(e.dataTransfer.files.length)fn([...e.dataTransfer.files])})};
+drop($('label[for=file]'),$('#file'),loadMine);drop($('label[for=ffile]'),$('#ffile'),f=>loadFriend(f,null));
+$('#enrichBtn').onclick=()=>{$('#enrichBtn').hidden=true;enrich()};
+$('#nudge').onclick=()=>{$('#nudge').hidden=true;enrich()};
+$('#exportBtn').onclick=async()=>{const st=$('#exstat'),txt=JSON.stringify(S);
+ if(DK&&DK.fs&&HOME){try{await DK.fs.writeFile(`${HOME}/ReelPick/filmder-data.json`,txt,'utf8');st.textContent='Saved to your home folder: ReelPick, filmder-data.json.';return}catch(e){}}
+ try{const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;if(!dl)throw 0;await dl.save({filename:'filmder-data.json',data:txt});st.textContent='Saved filmder-data.json.'}catch(e){st.textContent='The copy was not saved. Try again, or open Filmder in the desktop app.'}};
+let resetArm=0;$('#resetBtn').onclick=()=>{const b=$('#resetBtn');if(!resetArm){resetArm=1;b.textContent='Click again to clear your lists';setTimeout(()=>{resetArm=0;b.textContent='Back to sample data'},4000);return}
+ resetArm=0;b.textContent='Back to sample data';S=fresh();retaste();renderAll();try{localStorage.removeItem(LS)}catch(e){}
+ if(DB&&UID)DB.doc(`data/users/${UID}/state`).delete().catch(()=>{});deal()};
+addEventListener('hashchange',route);
+const hh=()=>document.documentElement.style.setProperty('--hh',$('header.top').offsetHeight+'px');hh();try{new ResizeObserver(hh).observe($('header.top'))}catch(e){addEventListener('resize',hh)}
+
+S=(()=>{try{const j=JSON.parse(localStorage.getItem(LS));if(j&&j.v===1){if(j.sample){const f=fresh();f.swipes=j.swipes||{};f.short=j.short||[];f.seen=j.seen||[];f.dx=j.dx||{};f.sug=(j.sug||[]).filter(x=>j.films&&j.films[x.k]);f.sug.forEach(x=>{f.films[x.k]=f.films[x.k]||j.films[x.k];if(!f.watch.includes(x.k))f.watch.push(x.k)});return f}return norm(j)}}catch(e){}return fresh()})();
+retaste();route();renderAll();deal();posterPanel();
+if(!(window.claude&&window.claude.use)){
+ fetch('posters.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;PMAP=m;POSTERS=true;$$('.card').forEach(el=>posterOn(el,el.dataset.k));swatches();posterPanel()}).catch(()=>{});
+ fetch('data.json').then(r=>r.ok?r.json():null).then(d=>{if(!d)return;let cur=null;try{cur=JSON.parse(localStorage.getItem(LS))}catch(e){}
+  if(cur&&!cur.sample&&cur.bundled===d.bundled)return;S=norm(d);retaste();renderAll();deal();save()}).catch(()=>{})}
+deckD.show(msg('Find something new','Pick where suggestions come from, then deal. Nothing here changes your taste.','<button class="btn red" data-act="ddeal">Deal suggestions</button>'));
+
+(async()=>{
+ const c=window.claude;if(!c||!c.use)return;
+ c.use('sample').then(s=>{AI=s||null;ui();renderDisc()}).catch(()=>{});
+ c.use('desktop').then(async d=>{DK=d||null;
+  if(DK&&DK.fs){DK.app.dock.setIcon(drawIcon()).catch(()=>{});let on=false;try{on=localStorage.getItem('reelpick-posters')==='1'}catch(e){}
+   if(on&&await DK.permissions.state('full-access').catch(()=>'')==='granted'){await postersOn(false);return}}
+  posterPanel()}).catch(()=>posterPanel());
+ try{
+  const [db,u]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!u)return;
+  const id=await u.id();if(!id)return;DB=db;UID=id;
+  const tm=setTimeout(()=>note('Your saved lists are taking a while to load. What you see may be out of date.'),10000);
+  const st=await db.doc(`data/users/${id}/state`).get();
+  if(st.exists){const d=JSON.parse(JSON.stringify(st.data()));const films={};
+   for(let i=0;i<(d.fc||0);i++){const p=await db.doc(`data/users/${id}/f${i}`).get();if(p.exists)Object.assign(films,JSON.parse(JSON.stringify(p.data().films||{})))}
+   clearTimeout(tm);note('');S=norm({...d,films});retaste();renderAll();deal();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+  else{clearTimeout(tm);note('');if(!S.sample)save(true)}
+ }catch(e){}
+})();
+}
+</script>
+</body></html>
