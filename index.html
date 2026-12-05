@@ -259,7 +259,7 @@ body:has(#v-import:not([hidden])) .backdrop{--bgi:url(img/bg-import.jpg);--bgp:5
   <label for="dmood">Films you haven't seen and that aren't on your watchlist</label>
   <div class="chips presets" id="dmodes" role="group" aria-label="Where suggestions come from"><button type="button" data-dm="you" aria-pressed="true">For you</button><button type="button" data-dm="like" aria-pressed="false">Because you liked&hellip;</button><button type="button" data-dm="friends" aria-pressed="false">Friends' favourites</button></div>
   <div class="mrow dseed" id="dseedRow" hidden><select id="dseed" aria-label="A film you loved"></select></div>
-  <div class="mrow" style="margin-top:10px"><input id="dmood" autocomplete="off" placeholder="Anything in particular? (optional) Korean, 90s, funny"><button class="btn red" id="ddeal">Deal suggestions</button></div>
+  <div class="mrow" style="margin-top:10px"><input id="dmood" autocomplete="off" placeholder="Anything in particular? (optional) Korean, 90s, horror"><button class="btn red" id="ddeal">Deal suggestions</button></div>
   <p class="hint" id="dnote"></p>
  </form>
  <div class="stage">
@@ -584,11 +584,27 @@ function yearRange(w){
  if(/\b(newest|latest|recent|new release|brand new)\b/.test(w))return{lo:Y-2,hi:9999,label:`from ${Y-2} on`};
  if(/\b(old|older|classic|vintage|golden age)\b/.test(w))return{lo:0,hi:1979,label:'up to 1979'};
  return null}
+/* genres typed in a wish: "sci-fi horror" means both, "western or crime" either, "no horror" leaves it out */
+const GSYN={Action:['action'],Adventure:['adventure','adventures'],Animation:['animation','animated','cartoon','cartoons','anime'],
+ Comedy:['comedy','comedies','romcom','rom-com','romantic comedy'],Crime:['crime','gangster','gangsters','heist','mob','noir'],
+ Documentary:['documentary','documentaries','doc','docs','doco'],Drama:['drama','dramas'],Family:['family film','family movie','kids','children'],
+ Fantasy:['fantasy'],History:['history','historical','period piece'],Horror:['horror','slasher'],Music:['musical','musicals','music','concert film'],
+ Mystery:['mystery','mysteries','whodunit','detective'],Romance:['romance','romcom','rom-com','romantic comedy','love story'],
+ 'Sci-Fi':['sci-fi','scifi','science fiction','space opera'],Thriller:['thriller','thrillers'],War:['war'],Western:['western','westerns','cowboy','cowboys']};
+function genreWant(text){const w=String(text||'').toLowerCase().replace(/star wars?|war of the|warm/g,' '),yes=[],no=[];
+ for(const g in GSYN)for(const s of GSYN[g]){const m=new RegExp(`(^|[^a-z])(${s.replace(/[- ]/g,'[- ]?')})(?![a-z])`).exec(w);if(!m)continue;
+  (/\b(no|not|without|except|nothing|avoid|skip)[\s-]+(a |an |any |too much )?$/.test(w.slice(0,m.index+m[1].length))?no:yes).push(g);break}
+ return{yes:yes.filter(g=>!no.includes(g)),no,or:/\bor\b/.test(w)}}
+function genreFilter(mood,cand){const G=genreWant(mood);if(!G.yes.length&&!G.no.length)return{active:false,list:cand,unknown:0};let unknown=0;
+ const list=cand.filter(c=>{const g=S.films[c.k].g;if(!g||!g.length){if(G.yes.length){unknown++;return false}return true}
+  return(!G.yes.length||(G.or?G.yes.some(x=>g.includes(x)):G.yes.every(x=>g.includes(x))))&&!G.no.some(x=>g.includes(x))});
+ return{active:true,list,unknown,label:[G.yes.join(G.or?' or ':' and '),G.no.length?'not '+G.no.join(' or '):''].filter(Boolean).join(', ')}}
 function moodFilter(mood,cand){
  const a=langFilter(mood,cand),yr=yearRange(mood.toLowerCase());let list=a.active?a.list:cand,unknown=a.active?a.unknown:0;const labels=a.active?[a.label]:[];
  if(yr){list=list.filter(c=>{const y=+S.films[c.k].y;return y&&y>=yr.lo&&y<=yr.hi});labels.push(yr.label)}
- return{active:a.active||!!yr,list,label:labels.join(', '),unknown,yr}}
-function noMatch(lf){return msg('Nothing matches',`None of the films left to deal is ${esc(lf.label)}.${lf.unknown?` ${lf.unknown} films haven't had their language looked up yet; use the button at the top or the Import tab.`:''}`)}
+ const gf=genreFilter(mood,list);if(gf.active){list=gf.list;unknown+=gf.unknown;labels.push(gf.label)}
+ return{active:a.active||!!yr||gf.active,list,label:labels.join(', '),unknown,yr}}
+function noMatch(lf){return msg('Nothing matches',`None of the films left to deal fits: ${esc(lf.label)}.${lf.unknown?` ${lf.unknown} films haven't had their details looked up yet; use the button at the top or the Import tab.`:''}`)}
 async function deal(){
  const mood=$('#mood').value.trim(),id=++dealing;
  let cand=pool().map(k=>({k,p:pct(k,TM)})).sort((a,b)=>b.p-a.p);
@@ -711,6 +727,7 @@ async function dDeal(){
    items=mixWild(sc.filter(x=>!x.wild),sc.filter(x=>x.wild));save(true)}
  }catch(e){if(e&&e.code==='tmdb_key'){TK='';try{localStorage.removeItem(TK_LS)}catch(x){}if(id===dealingD)tkAsk(1);return}if(id===dealingD)deckD.show(msg('Couldn\'t get suggestions','TMDB didn\'t answer this time. Try again in a minute.','<button class="btn red" data-act="ddeal">Try again</button>'));return}
  if(id!==dealingD)return;
+ if(!items.length&&extra){deckD.show(msg('Nothing matches',`No new films fit &ldquo;${esc(extra)}&rdquo; this time. Deal again, or loosen the wish.`,'<button class="btn red" data-act="ddeal">Deal again</button>'));return}
  if(!items.length){deckD.show(msg('Nothing new this time','Everything suggested was already on your lists. Deal again for a fresh batch.','<button class="btn red" data-act="ddeal">Deal again</button>'));return}
  deckD.load(items)}
 function renderDisc(){
@@ -1059,8 +1076,8 @@ function tWhy(k,from){const f=S.films[k],nm=from.filter(x=>S.films[x]).slice(0,2
  let w=nm.length?`Because you loved ${nm.join(' and ')}`:'';const d=(f.d||'').split(', ').find(x=>(TM.W['d:'+x]||0)>0);
  if(d)w=w?`${w}, by ${d}`:`By ${d}, a director you rate highly`;return w.slice(0,120)}
 /* wildcards: highly rated films in a genre you love, from a country or decade you rarely watch */
-async function tWild(idx,skip,u,today,n){
- const gs=Object.keys(TGID).filter(g=>(TM.W['g:'+g]||0)>0).sort((a,b)=>TM.W['g:'+b]-TM.W['g:'+a]).slice(0,4);if(!gs.length||u.n<15)return[];
+async function tWild(idx,skip,u,today,n,force){
+ const gs=force&&force.length?force:Object.keys(TGID).filter(g=>(TM.W['g:'+g]||0)>0).sort((a,b)=>TM.W['g:'+b]-TM.W['g:'+a]).slice(0,4);if(!gs.length||u.n<15)return[];
  const decs=['1940s','1950s','1960s','1970s','1980s','1990s','2000s','2010s'].filter(d=>!u.e.includes(d)),cs=TCN.filter(c=>!u.c.includes(cName(c)));
  const out=[];
  for(let t=0;t<3&&out.length<n;t++){
@@ -1082,11 +1099,16 @@ async function tmdbSuggest(seed,extra){
  const sc=new Map();
  for(const L of lists){if(!L)continue;L.rs.forEach((r,i)=>{if(!tOk(r,idx,today))return;let e=sc.get(r.id);if(!e)sc.set(r.id,e={r,s:0,from:[]});
   e.s+=L.w*(1-(i+L.off)/60);if(!e.from.includes(L.k))e.from.push(L.k)})}
- let cand=[...sc.values()].sort((a,b)=>b.s-a.s).slice(0,40).map(e=>({...e,k:tAdd(e.r)})).filter(e=>!skip.has(e.k));
- const [,wild]=await Promise.all([tpool(cand,e=>tDetails(e.k)),tWild(idx,new Set([...skip,...cand.map(e=>e.k)]),u,today,seed?2:3).catch(e=>{if(e&&e.code==='tmdb_key')throw e;return[]})]);
+ /* a genre in the wish: keep the recommendations in that genre, and add well-loved films from it */
+ const G=genreWant(extra),gid=G.yes.map(g=>TGID[g]).filter(Boolean);
+ if(gid.length){const no=G.no.map(g=>TGID[g]).filter(Boolean),p0=1+(Math.random()*3|0);
+  const js=await tpool([p0,p0+1],p=>tget('discover/movie',`with_genres=${gid.join(G.or?'|':',')}${no.length?'&without_genres='+no.join(','):''}&sort_by=vote_average.desc&vote_count.gte=200&include_adult=false&page=${p}`));
+  for(const j of js){if(!j)continue;(j.results||[]).forEach((r,i)=>{if(!tOk(r,idx,today)||sc.has(r.id))return;sc.set(r.id,{r,s:.35*(1-i/40),from:[],gen:1})})}}
+ let cand=[...sc.values()].filter(e=>!gid.length||e.gen||(e.r.genre_ids||[]).some(x=>gid.includes(x))).sort((a,b)=>b.s-a.s).slice(0,40).map(e=>({...e,k:tAdd(e.r)})).filter(e=>!skip.has(e.k));
+ const [,wild]=await Promise.all([tpool(cand,e=>tDetails(e.k)),tWild(idx,new Set([...skip,...cand.map(e=>e.k)]),u,today,seed?2:3,G.yes).catch(e=>{if(e&&e.code==='tmdb_key')throw e;return[]})]);
  const lf=moodFilter(extra||'',cand);if(lf.active)cand=lf.list;
  const top=Math.max(...cand.map(e=>e.s),1);
- const main=cand.map(e=>({k:e.k,why:tWhy(e.k,e.from),wild:false,o:pct(e.k,TM)+30*e.s/top})).sort((a,b)=>b.o-a.o).slice(0,seed?14:22);
+ const main=cand.map(e=>({k:e.k,why:tWhy(e.k,e.from)||`A well-loved ${G.yes.join(G.or?' or ':' ').toLowerCase()} you haven't seen`,wild:false,o:pct(e.k,TM)+30*e.s/top})).sort((a,b)=>b.o-a.o).slice(0,seed?14:22);
  const w=lf.active?moodFilter(extra,wild).list:wild;
  return[...main,...w]}
 /* posters: the bundled ones first, then TMDB for anything added later */
