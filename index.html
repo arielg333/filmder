@@ -1016,6 +1016,8 @@ const hh=()=>document.documentElement.style.setProperty('--hh',$('header.top').o
 S=(()=>{try{const j=JSON.parse(localStorage.getItem(LS));if(j&&j.v===1){if(j.sample){const f=fresh();f.swipes=j.swipes||{};f.short=j.short||[];f.seen=j.seen||[];f.dx=j.dx||{};f.sug=(j.sug||[]).filter(x=>j.films&&j.films[x.k]);f.sug.forEach(x=>{f.films[x.k]=f.films[x.k]||j.films[x.k];if(!f.watch.includes(x.k))f.watch.push(x.k)});return f}return norm(j)}}catch(e){}return fresh()})();
 retaste();route();renderAll();deal();posterPanel();
 if(!(window.claude&&window.claude.use)){
+ $$('#dmodes [data-dm="you"],#dmodes [data-dm="like"]').forEach(b=>b.remove());setDM('friends',false);
+ setTimeout(()=>deckD.show(msg('Films your friends loved','The ones you haven\'t seen yet. Add a wish above if you like, then deal.','<button class="btn red" data-act="ddeal">Deal suggestions</button>')));
  fetch('posters.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;PMAP=m;POSTERS=true;$$('.card').forEach(el=>posterOn(el,el.dataset.k));swatches();posterPanel()}).catch(()=>{});
  fetch('data.json').then(r=>r.ok?r.json():null).then(d=>{if(!d)return;let cur=null;try{cur=JSON.parse(localStorage.getItem(LS))}catch(e){}
   if(cur&&!cur.sample&&cur.bundled===d.bundled)return;S=norm(d);retaste();renderAll();deal();save()}).catch(()=>{})}
