@@ -845,7 +845,7 @@ function results(){
  ${N>2?`<h3>Most of you said yes</h3><ol class="short">${most.length?most.map(x=>row(x.k,x.p,who(x))).join(''):'<li class="empty">None.</li>'}</ol>`:''}
  <h3>${N>2?'A few said yes':'One of you said yes'}</h3><ol class="short">${some.length?some.map(x=>row(x.k,x.p,who(x))).join(''):'<li class="empty">None.</li>'}</ol>
  <div class="srow"><button class="btn red" data-act="tspin" ${all.length||most.length?'':'disabled'}>Pick one for the group</button><button class="btn ghost" data-act="tnew">New deck</button></div>`;
- TG.both=all.length?all:most}
+ TG.both=all.length?all:most;swatches()}
 async function loadFriend(files,id){
  try{const d=await readExport(files);if(!d.watch.length&&!d.rated.length&&!d.watched.length)throw 0;
   if(S.friends.some(F=>F.sample)){S.friends=S.friends.filter(F=>!F.sample);for(const k in S.films){const f=S.films[k];for(const x of ['fw','fl'])if(f[x])f[x]=f[x].filter(i=>!/^s\d$/.test(i))}}
@@ -1192,7 +1192,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act="tksav
 /* phone copy only: party mode. Everyone swipes on their own phone, with their own lists.
    One phone hosts. Messages go through a public MQTT relay, encrypted with a key made from the party code,
    so the relay only sees scrambled bytes. The host deals the deck, counts the votes and shares the results. */
-const PTY_LS='filmder-party',PTY_OWN='filmder-party-lists',PTY_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PTY_MAX=12,PTY_AWAY=14000;
+const PTY_LS='filmder-party',PTY_OWN='filmder-party-lists',PTY_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PTY_MAX=12,PTY_OWNER='Mia',PTY_AWAY=14000;
 const PTY_RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const ptyEnc=new TextEncoder(),ptyDec=new TextDecoder();
 const ptyRnd=n=>crypto.getRandomValues(new Uint8Array(n));
@@ -1412,7 +1412,7 @@ function ptyDraw(s){
  ptyFresh(scr,st,left)}
 const ptyWhos=()=>{const own=ptyGet(PTY_OWN),o=[];if(own)o.push(['own','My own Letterboxd lists',`${own.w.length} on the watchlist, ${own.r.length} rated. Loaded on this phone.`]);
  S.friends.filter(F=>!F.sample&&F.name).forEach(F=>o.push(['f:'+F.id,`I'm ${F.name}`,`${F.watch.length} on the watchlist, ${Object.keys(F.rated).length} rated`]));
- const me=S.sample?null:['me',ptyForm==='new'?'The lists in this Filmder':'I\'m the owner of this Filmder',`${S.watch.length} on the watchlist, ${Object.keys(S.rated).length} rated`];
+ const me=S.sample?null:['me',`I'm ${PTY_OWNER}`,`${S.watch.length} on the watchlist, ${Object.keys(S.rated).length} rated`];
  if(me)ptyForm==='new'?o.unshift(me):o.push(me);o.push(['none','No lists, I\'ll just swipe','You still vote on everyone else\'s films']);return o};
 function ptyWhoHTML(sel){const w=ptyWhos();return w.map(([v,t,d])=>`<label><input type="radio" name="ptywho" value="${esc(v)}" ${v===sel?'checked':''}><span>${esc(t)}<small>${esc(d)}</small></span></label>`).join('')}
 function ptyMake(scr,st,left){
@@ -1426,6 +1426,9 @@ function ptyMake(scr,st,left){
   <p class="hint" id="ptyUs">Get the file on letterboxd.com: Settings, Data, Export your data. It's saved on this phone for next time. In a party, only the host's phone gets your lists, and they're encrypted on the way.</p>
   <p class="ptyerr" id="ptyE" role="alert"></p><button class="btn red wide">${host?'Create the party':'Join the party'}</button></form>`;
   $('#ptyF').onsubmit=e=>{e.preventDefault();ptyGo(host)};
+  /* choosing "I'm Noam" fills in the name too, unless another name was typed */
+  const nmOf=v=>v==='me'?PTY_OWNER:(S.friends.find(F=>'f:'+F.id===v)||{}).name||'',fillN=()=>{const c=document.querySelector('input[name=ptywho]:checked'),n=c&&nmOf(c.value),i=$('#ptyN');if(n&&(!i.value||i.value===PTY_OWNER||S.friends.some(F=>F.name===i.value)))i.value=n.slice(0,24)};
+  $('#ptyW').addEventListener('change',fillN);
   $('#ptyU').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const s=$('#ptyUs');s.textContent='Reading your lists…';
    try{const n=await ptyImport(fs);if(!$('#ptyW'))return;$('#ptyW').innerHTML=ptyWhoHTML('own');if(n&&!$('#ptyN').value)$('#ptyN').value=n;s.textContent='Your lists are loaded and saved on this phone.'}catch(x){s.textContent='That file didn\'t look like a Letterboxd export. Use the ZIP from Settings, Data, Export your data.'}};
   $('#ptyE').textContent=ptyErr;return}
@@ -1441,7 +1444,7 @@ function ptyMake(scr,st,left){
  if(scr.startsWith('done')){const r=ptyRank(st,PT.deck.items),who=x=>`${names(x.yes)} said yes`,sec=(h,l,f,no)=>l.length||no?`<h3>${h} <span class="cnt">${l.length}</span></h3><ol class="short">${l.length?l.map(x=>row(x.k,x.p,f(x))).join(''):`<li class="empty">${no}</li>`}</ol>`:'';
   B.innerHTML=`<div id="ptyWin"></div><h2 class="big">The results</h2><div id="ptyR">${sec(r.N>2?'Everyone said yes':'You both said yes',r.all,x=>x.tag.replace(/\|/g,'. '),'Nothing you all agreed on this round. The closest calls are below.')}${sec('Most of you said yes',r.most,who)}${sec(r.N>2?'A few said yes':'One of you said yes',r.some,who)}</div>
   ${PT.H?`<button class="btn red wide" data-pty="pick" ${r.all.length||r.most.length||r.some.length?'':'disabled'}>Pick one for everyone</button><button class="btn ghost wide" data-pty="again">Play another round</button>`:'<p class="ptystat" style="margin-top:20px">The host can pick a film for everyone or start another round.</p>'}`;
-  PT.shown=0;$$('#ptyR li[data-k]').forEach(li=>{const sw=li.querySelector('.sw');getPoster(li.dataset.k).then(u=>{if(u&&sw.isConnected){sw.style.backgroundImage=`url("${u}")`;sw.style.backgroundSize='cover'}})})}}
+  PT.shown=0;$$('#ptyR li[data-k]').forEach(li=>{const sw=li.querySelector('.sw');getPoster(li.dataset.k).then(u=>{if(u&&sw.isConnected){sw.style.backgroundImage=`url("${u}")`;sw.classList.add('img')}})})}}
 function ptyFresh(scr,st,left){
  const lost=PT&&PT.net&&!PT.net.up,quiet=PT&&!PT.H&&PT.heard&&Date.now()-PT.heard>PTY_AWAY;
  if(scr==='link')$('#ptyLk').textContent=lost||!PT.net?'Connecting…':Date.now()-PT.t0>9000&&!PT.heard?`Can't find party ${PT.code} yet. Check the code, and ask the host to keep Filmder open on their phone.`:'Joining the party…';
