@@ -14,6 +14,7 @@
 :root{color-scheme:dark;--bg:#120806;--ink:#f4e6cc;--mute:#bfa38a;--line:#43251d;--panel:#1f0d0b;--red:#c9262e;--redt:#ff7468;--velvet:#7c1016;--gold:#eab04a;--cream:#f7e8c6;--yes:#eab04a;--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .85 0 0 0 0 .6 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+html{overflow-x:clip}
 [hidden]{display:none!important}
 body{background:radial-gradient(120% 60% at 50% 0,#3a1410 0,transparent 60%),radial-gradient(90% 50% at 50% 115%,#4a0d10 0,transparent 70%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip;min-height:100svh}
 body::after{content:"";position:fixed;inset:0;background:var(--grain);opacity:.09;pointer-events:none;z-index:50;mix-blend-mode:overlay}
@@ -41,6 +42,7 @@ h2{font-size:22px;line-height:1.2;margin:0 0 12px;color:var(--cream)}
 h2.big{font:400 clamp(30px,4.6vw,44px)/1.05 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em;text-wrap:balance}
 h3{font-size:17px;margin:0 0 10px;color:var(--cream)}
 .hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+.ptye{margin-top:26px;padding-top:18px;border-top:1px solid #4a271c}.ptye h3{margin:0 0 6px}.ptye p{margin:0 0 12px}
 .lean{color:var(--cream)}.linkb{background:none;border:0;padding:0;font:inherit;color:var(--gold);text-decoration:underline;cursor:pointer}
 .c{text-align:center}
 label{display:block;font-weight:600;margin:14px 0 6px}
@@ -295,6 +297,7 @@ body:has(#v-import:not([hidden])) .backdrop{--bgi:url(img/bg-import.jpg);--bgp:5
    <label for="tmood">Shared mood (optional)</label><input id="tmood" autocomplete="off" placeholder="Something fun we'll all enjoy">
    <label for="tsize">Films in the deck</label>
    <div class="mrow"><select id="tsize"><option>10</option><option selected>15</option><option>20</option></select><button class="btn red" id="tstart">Start swiping</button></div>
+   <div id="ptyEntry" class="ptye"><h3>Everyone on their own phone</h3><p>In party mode, friends join with a code and swipe on their own phones, with their own Letterboxd lists. It runs on the web copy of Filmder.</p><a class="btn red" href="https://arielg333.github.io/filmder/#party" target="_blank" rel="noopener">Start a party</a></div>
   </div>
   <div>
    <p id="turn" class="turn">Set a mood, then press Start swiping</p>
@@ -1186,13 +1189,316 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act="tksav
  if(a.dataset.act==='tkdel'){TK='';try{localStorage.removeItem(TK_LS)}catch(x){}posterPanel();return}
  const v=($('#tkin')||{}).value?.trim()||'';if(!/^[\w.-]{20,400}$/.test(v)){$('#tkin').focus();return}
  TK=v;try{localStorage.setItem(TK_LS,v)}catch(x){}for(const k in PC)if(!PV[k])delete PC[k];$$('.card').forEach(el=>posterOn(el,el.dataset.k));posterPanel();dDeal()});
+/* phone copy only: party mode. Everyone swipes on their own phone, with their own lists.
+   One phone hosts. Messages go through a public MQTT relay, encrypted with a key made from the party code,
+   so the relay only sees scrambled bytes. The host deals the deck, counts the votes and shares the results. */
+const PTY_LS='filmder-party',PTY_OWN='filmder-party-lists',PTY_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PTY_MAX=12,PTY_AWAY=14000;
+const PTY_RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const ptyEnc=new TextEncoder(),ptyDec=new TextDecoder();
+const ptyRnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const ptyHex=u=>[...u].map(x=>x.toString(16).padStart(2,'0')).join('');
+const ptyGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},ptyPut=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const ptyStr=(s,n)=>String(s??'').slice(0,n);
+
+/* ---- the connection ---- */
+async function ptyKeys(code){
+ const b=await crypto.subtle.importKey('raw',ptyEnc.encode(code),'PBKDF2',false,['deriveBits']);
+ const d=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:ptyEnc.encode('filmder-party-v1'),iterations:150000},b,512));
+ return{key:await crypto.subtle.importKey('raw',d.slice(0,32),'AES-GCM',false,['encrypt','decrypt']),topic:'filmder/'+ptyHex(d.slice(32,48))}}
+async function ptyPipe(u,S_,max){const rd=new Blob([u]).stream().pipeThrough(S_).getReader(),out=[];let n=0;
+ for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;if(max&&n>max){rd.cancel();throw new Error('too big')}out.push(value)}
+ return new Uint8Array(await new Blob(out).arrayBuffer())}
+async function ptySeal(key,o){
+ let d=ptyEnc.encode(JSON.stringify(o)),z=0;if(typeof CompressionStream==='function'&&d.length>400){d=await ptyPipe(d,new CompressionStream('gzip'));z=1}
+ const p=new Uint8Array(d.length+1);p[0]=z;p.set(d,1);const iv=ptyRnd(12),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,p)),r=new Uint8Array(12+c.length);r.set(iv);r.set(c,12);return r}
+async function ptyOpen(key,u){
+ const p=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},key,u.slice(12)));
+ return JSON.parse(ptyDec.decode(p[0]?await ptyPipe(p.slice(1),new DecompressionStream('gzip'),4e6):p.slice(1)))}
+/* a very small MQTT client: connect, subscribe, publish, ping */
+function ptyNet(url,keys,sub,onMsg,onUp){
+ let ws=null,up=false,dead=false,wait=1000,buf=new Uint8Array(0),ping=0,retry=0,guard=0,out=Promise.resolve(),inq=Promise.resolve();const parts=new Map();
+ const str=s=>{const b=ptyEnc.encode(s);return[b.length>>8,b.length&255,...b]};
+ const pkt=(h,head,body)=>{let n=head.length+(body?body.length:0);const l=[];do{let b=n%128;n=Math.floor(n/128);l.push(n?b|128:b)}while(n);
+  const u=new Uint8Array(1+l.length+head.length+(body?body.length:0));u[0]=h;u.set(l,1);u.set(head,1+l.length);if(body)u.set(body,1+l.length+head.length);return u};
+ const raw=u=>{if(ws&&ws.readyState===1)ws.send(u)};
+ function down(){clearInterval(ping);clearTimeout(guard);const was=up;up=false;if(ws){ws.onclose=ws.onmessage=ws.onerror=ws.onopen=null;try{ws.close()}catch(e){}ws=null}
+  if(dead)return;if(was)onUp(false);clearTimeout(retry);retry=setTimeout(open,wait);wait=Math.min(8000,wait*1.6)}
+ function open(){if(dead)return;clearTimeout(retry);buf=new Uint8Array(0);
+  try{ws=new WebSocket(url,'mqtt')}catch(e){down();return}ws.binaryType='arraybuffer';guard=setTimeout(down,9000);
+  ws.onopen=()=>raw(pkt(0x10,[...str('MQTT'),4,2,0,40,...str('fd'+ptyHex(ptyRnd(9)))]));ws.onclose=ws.onerror=down;
+  ws.onmessage=e=>{const d=new Uint8Array(e.data),b=new Uint8Array(buf.length+d.length);b.set(buf);b.set(d,buf.length);buf=b;while(take());}}
+ function take(){if(buf.length<2)return false;let n=0,m=1,i=1,b;do{if(i>=buf.length)return false;b=buf[i++];n+=(b&127)*m;m*=128}while(b&128&&i<5);
+  if(buf.length<i+n)return false;const t=buf[0]>>4,p=buf.slice(i,i+n);buf=buf.slice(i+n);
+  if(t===2){if(p[1]){down();return false}raw(pkt(0x82,[0,1,...str(keys.topic+'/'+sub),0]))}
+  else if(t===9){clearTimeout(guard);up=true;wait=1000;clearInterval(ping);ping=setInterval(()=>{raw(new Uint8Array([0xC0,0]));clearTimeout(guard);guard=setTimeout(down,10000)},20000);onUp(true)}
+  else if(t===13)clearTimeout(guard);
+  else if(t===3)chunk(p.slice(2+(p[0]<<8|p[1])));
+  return true}
+ function chunk(p){if(p.length<7)return;const id=ptyHex(p.slice(0,4)),i=p[4],n=p[5];if(!n||n>60||i>=n)return;
+  let m=parts.get(id);if(!m){if(parts.size>40)parts.delete(parts.keys().next().value);parts.set(id,m={n,a:[],c:0})}
+  if(m.n!==n||m.a[i])return;m.a[i]=p.slice(6);if(++m.c<n)return;parts.delete(id);
+  const u=new Uint8Array(m.a.reduce((s,x)=>s+x.length,0));let o=0;m.a.forEach(x=>{u.set(x,o);o+=x.length});
+  inq=inq.then(()=>ptyOpen(keys.key,u)).then(o=>{if(!dead&&o&&typeof o==='object')onMsg(o)}).catch(e=>{})}
+ open();
+ return{get up(){return up},kick(){if(!up&&!dead){wait=1000;down()}else if(up){raw(new Uint8Array([0xC0,0]));clearTimeout(guard);guard=setTimeout(down,4000)}},close(){const last=out;last.then(()=>setTimeout(()=>{dead=true;down()},300))},
+  send(to,o){const j=JSON.parse(JSON.stringify(o));out=out.then(async()=>{const u=await ptySeal(keys.key,j),id=ptyRnd(4),Z=48000,n=Math.ceil(u.length/Z),h=str(keys.topic+'/'+to);
+   for(let i=0;i<n;i++){const b=u.slice(i*Z,i*Z+Z),c=new Uint8Array(b.length+6);c.set(id);c[4]=i;c[5]=n;c.set(b,6);raw(pkt(0x30,h,c))}}).catch(()=>{})}}}
+
+/* ---- the QR code for the invite: version 4, level L, up to 78 characters ---- */
+function ptyQR(text){
+ const N=33,D=80,E=20,b=ptyEnc.encode(text);if(b.length>78)return '';
+ const bits=[];const put=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push(v>>i&1)};put(4,4);put(b.length,8);b.forEach(x=>put(x,8));put(0,4);
+ const d=[];for(let i=0;i<bits.length;i+=8)d.push(parseInt(bits.slice(i,i+8).join('').padEnd(8,'0'),2));for(let i=0;d.length<D;i++)d.push(i%2?17:236);d.length=D;
+ const X=[],L=[];for(let i=0,x=1;i<255;i++){X[i]=x;L[x]=i;x<<=1;if(x&256)x^=285}const mul=(p,q)=>p&&q?X[(L[p]+L[q])%255]:0;
+ let g=[1];for(let i=0;i<E;i++){const h=Array(g.length+1).fill(0);g.forEach((c,j)=>{h[j]^=c;h[j+1]^=mul(c,X[i])});g=h}
+ const r=d.concat(Array(E).fill(0));for(let i=0;i<D;i++){const c=r[i];if(c)g.forEach((q,j)=>r[i+j]^=mul(q,c))}
+ const all=[];d.concat(r.slice(D)).forEach(x=>{for(let i=7;i>=0;i--)all.push(x>>i&1)});
+ const m=Array.from({length:N},()=>Array(N).fill(null)),sq=(y,x,s,f)=>{for(let i=0;i<s;i++)for(let j=0;j<s;j++)if(m[y+i]&&x+j>=0&&x+j<N)m[y+i][x+j]=f(i,j)};
+ [[0,0],[0,N-7],[N-7,0]].forEach(([y,x])=>sq(y-1,x-1,9,(i,j)=>{const q=Math.max(Math.abs(i-4),Math.abs(j-4));return q===4||q===2?0:1}));
+ sq(24,24,5,(i,j)=>Math.max(Math.abs(i-2),Math.abs(j-2))===1?0:1);
+ for(let i=8;i<N-8;i++)m[6][i]=m[i][6]=i%2?0:1;
+ const F=[...'111011111000100'].map(Number);
+ for(let i=0;i<6;i++){m[8][i]=F[i];m[5-i][8]=F[9+i]}m[8][7]=F[6];m[8][8]=F[7];m[7][8]=F[8];for(let i=0;i<7;i++)m[N-1-i][8]=F[i];for(let i=0;i<8;i++)m[8][N-8+i]=F[7+i];m[N-8][8]=1;
+ let k=0,upw=true;for(let c=N-1;c>0;c-=2){if(c===6)c--;for(let i=0;i<N;i++){const y=upw?N-1-i:i;for(const x of [c,c-1])if(m[y][x]===null){m[y][x]=(all[k++]||0)^((y+x)%2?0:1)}}upw=!upw}
+ let p='';m.forEach((w,y)=>w.forEach((v,x)=>{if(v)p+=`M${x} ${y}h1v1h-1z`}));
+ return `<svg class="ptyqr" viewBox="-3 -3 39 39" role="img" aria-label="QR code for the invite link" shape-rendering="crispEdges"><path fill="#fff" d="M-3-3h39v39h-39z"/><path fill="#160806" d="${p}"/></svg>`}
+
+/* ---- whose lists this phone brings ---- */
+const ptyNY=k=>{const f=S.films[k];return f?[f.n,f.y||'']:null};
+function ptyLists(who){
+ if(who==='own')return ptyGet(PTY_OWN)||{w:[],r:[],l:[],s:[]};
+ const o={w:[],r:[],l:[],s:[]};if(who==='none')return o;
+ const F=who==='me'?null:S.friends.find(F=>'f:'+F.id===who);if(who!=='me'&&!F)return o;
+ o.w=(F?F.watch:S.watch).map(ptyNY).filter(Boolean);const R=F?F.rated:S.rated;for(const k in R){const a=ptyNY(k);if(a)o.r.push([...a,R[k]])}
+ for(const k in S.films){const f=S.films[k];if(F?f.fl&&f.fl.includes(F.id):f.lk)o.l.push([f.n,f.y||'']);if(F?f.fw&&f.fw.includes(F.id):f.w)o.s.push(fnv(k))}
+ return o}
+async function ptyImport(files){
+ const d=await readExport(files);if(!d.watch.length&&!d.rated.length&&!d.watched.length)throw new Error('empty');
+ const ny=r=>[ptyStr(r.n,200),ptyStr(r.y,4)],m=(files[0].name||'').match(/letterboxd-(.+?)-\d{4}-\d{2}/i);
+ ptyPut(PTY_OWN,{w:d.watch.map(ny),r:d.rated.map(r=>[...ny(r),r.r]),l:d.liked.map(ny),s:d.watched.map(r=>fnv(key(r.n,r.y))),at:Date.now()});return m?m[1].slice(0,24):''}
+
+/* ---- state ---- */
+let PT=null,ptyScr='',ptyErr='',ptyTick=0,ptyLock=null,ptyDk=null,ptyInvite='';
+const ptyBase=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const ptyLink=c=>ptyBase()+'#party='+c;
+function ptySave(){if(!PT)return;const H=PT.H;ptyPut(PTY_LS,{role:PT.role,code:PT.code,id:PT.id,name:PT.name,who:PT.who,pv:PT.pv,votes:PT.votes,deck:PT.deck,at:Date.now(),
+ H:H?{...H,busy:false,phase:H.phase==='dealing'?'lobby':H.phase,players:Object.fromEntries(Object.entries(H.players).map(([i,p])=>[i,{...p,L:null,pv:0}]))}:null})}
+const ptySaved=()=>{const s=ptyGet(PTY_LS);return s&&s.code&&Date.now()-s.at<6*36e5?s:null};
+const ptyCode=t=>{const m=String(t||'').toUpperCase().match(/PARTY=([A-Z0-9]{6})/)||String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'').match(/^([A-Z0-9]{6})$/);return m&&[...m[1]].every(c=>PTY_ABC.includes(c))?m[1]:''};
+async function ptyStart(o){
+ ptyErr='';PT={votes:{round:0,v:{}},deck:null,st:null,pv:Date.now(),toast:new Set(),t0:Date.now(),...o};
+ if(PT.role==='host'&&!PT.H)PT.H={phase:'lobby',round:0,opts:{mood:'',n:12},players:{},roster:[],items:[],films:[],dealt:[],matches:[],pick:null,res:null,err:''};
+ const keys=await ptyKeys(PT.code),me=PT;if(PT!==me)return;
+ me.net=ptyNet(PTY_RELAYS[PTY_ABC.indexOf(me.code[0])%PTY_RELAYS.length],keys,me.role==='host'?'g':'h',m=>{if(PT===me)me.role==='host'?ptyHostGet(m):ptyGot(m)},()=>{if(PT===me){if(me.net&&me.net.up){ptyMe();if(me.H)ptyPush(true)}ptyDraw()}});
+ try{history.replaceState(null,'','#party='+me.code)}catch(e){}
+ clearInterval(ptyTick);ptyTick=setInterval(()=>{if(!PT)return;ptyMe();if(PT.H)ptyPush(true);ptyDraw()},4000);ptyMe();if(me.H)ptyPush(true);ptySave();ptyDraw();ptyWake()}
+function ptyStop(text){const me=PT;if(!me)return;if(me.H)me.net&&me.net.send('h',{t:'end'});else if(me.net)me.net.send('g',{t:'me',id:me.id,name:me.name,bye:1});
+ if(me.net)me.net.close();PT=null;clearInterval(ptyTick);ptyPut(PTY_LS,null);ptyErr=text||'';ptyInvite='';if(ptyLock){ptyLock.release().catch(()=>{});ptyLock=null}
+ prune();try{history.replaceState(null,'','#together')}catch(e){}route();ptyScr='';ptyDraw()}
+async function ptyWake(){try{if(PT&&navigator.wakeLock&&!ptyLock&&!document.hidden){ptyLock=await navigator.wakeLock.request('screen');ptyLock.addEventListener('release',()=>ptyLock=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&PT){if(PT.net)PT.net.kick();ptyMe();ptyWake()}});
+/* this phone to the host (the host phone plays too, so it talks to itself directly) */
+const ptyToHost=m=>{if(!PT)return;if(PT.H)ptyHostGet(m);else if(PT.net)PT.net.send('g',m)};
+const ptyToAll=m=>{if(!PT)return;PT.net&&PT.net.send('h',m);ptyGot(m)};
+const ptyMe=()=>ptyToHost({t:'me',id:PT.id,name:PT.name,round:PT.votes.round,v:PT.votes.v});
+
+/* ---- host ---- */
+let ptyPT=0;
+function ptyPush(now){if(!PT||!PT.H)return;clearTimeout(ptyPT);ptyPT=setTimeout(()=>{if(!PT||!PT.H)return;const H=PT.H,t=Date.now();
+ ptyToAll({t:'s',phase:H.phase,round:H.round,n:H.items.length,opts:H.opts,roster:H.roster,matches:H.matches,pick:H.pick,res:H.res,err:H.err,
+  players:Object.entries(H.players).filter(([,p])=>!p.gone).map(([id,p])=>({id,name:p.name,wn:p.wn,pv:p.pv||0,host:id===PT.id,prog:H.roster.includes(id)?Object.keys(p.v||{}).length:0,on:id===PT.id||t-p.seen<PTY_AWAY}))});ptySave()},now?0:120)}
+const ptyIn=()=>PT.H.roster.filter(id=>PT.H.players[id]&&!PT.H.players[id].gone);
+function ptyHostGet(m){
+ const H=PT.H,id=ptyStr(m.id,20);if(!/^[a-z0-9]{8,20}$/.test(id))return;let p=Object.hasOwn(H.players,id)?H.players[id]:null;
+ if(m.t==='me'){
+  if(m.bye){if(p&&id!==PT.id){p.gone=true;ptyCount();ptyPush()}return}
+  const fresh=!p||p.gone;if(!p){if(Object.values(H.players).filter(x=>!x.gone).length>=PTY_MAX)return;p=H.players[id]={name:'',seen:0,pv:0,wn:null,v:{}}}
+  p.gone=false;const back=Date.now()-p.seen>PTY_AWAY;p.seen=Date.now();const nm=ptyStr(m.name,24).trim()||'Guest',ren=nm!==p.name;p.name=nm;let ch=fresh||back||ren;
+  if(H.phase==='play'&&m.round===H.round&&H.roster.includes(id)&&m.v&&typeof m.v==='object'){const v={};H.items.forEach(x=>{if(Object.hasOwn(m.v,x.k))v[x.k]=m.v[x.k]>0?1:-1});
+   if(Object.keys(v).length>Object.keys(p.v).length){p.v=v;ch=true;ptyCount()}}
+  if(ch)ptyPush()}
+ else if(m.t==='p'&&p&&m.L&&typeof m.L==='object'){const A=x=>(Array.isArray(x)?x:[]).slice(0,6000),add=a=>Array.isArray(a)&&a[0]?addFilm({n:ptyStr(a[0],200),y:ptyStr(a[1],4).replace(/\D/g,'')}):null;
+  const L={watch:[...new Set(A(m.L.w).map(add).filter(Boolean))],rated:{},liked:A(m.L.l).filter(a=>Array.isArray(a)&&a[0]).map(a=>key(a[0],a[1])),seen:new Set(A(m.L.s).map(x=>ptyStr(x,8)))};
+  A(m.L.r).forEach(a=>{const k=add(a),r=+a[2];if(k&&r>0&&r<=5)L.rated[k]=r});p.L=L;p.wn=L.watch.length;p.pv=+m.pv||1;ptyPush()}
+ else if(m.t==='need'&&H.items.length)ptyDeck()}
+const ptyDeck=()=>ptyToAll({t:'d',round:PT.H.round,items:PT.H.items,films:PT.H.films});
+/* the same taste model as the rest of the app, from the lists a guest sent */
+function ptyTaste(L){
+ const v=Object.values(L.rated),mu=v.length?v.reduce((a,b)=>a+b,0)/v.length:3.5,A={},C={},lk=new Set(L.liked),add=(f,d)=>feats(f).forEach(([k,w])=>{A[k]=(A[k]||0)+d*w;C[k]=(C[k]||0)+w});
+ for(const k in L.rated)add(S.films[k],L.rated[k]-mu);lk.forEach(k=>{if(S.films[k])add(S.films[k],k in L.rated?.3:.7)});
+ if(L.seen.size)for(const k in S.films)if(!(k in L.rated)&&!lk.has(k)&&L.seen.has(fnv(k)))add(S.films[k],.2);
+ const W={};for(const k in A)W[k]=A[k]/(C[k]+2);return{W,C,mu}}
+const ptyFill=ks=>typeof TK!=='undefined'&&TK?Promise.race([Promise.all(ks.map(k=>tmdbId(k).then(id=>id?tDetails(k):0).catch(()=>0))),new Promise(r=>setTimeout(r,9000))]):Promise.resolve();
+async function ptyDeal(mood,n){
+ const me=PT,H=me.H;if(H.phase==='dealing')return;H.err='';H.opts={mood:ptyStr(mood,120),n};H.phase='dealing';ptyPush(true);
+ const t=Date.now(),ids=Object.keys(H.players).filter(id=>{const p=H.players[id];return !p.gone&&(id===me.id||t-p.seen<PTY_AWAY)}),fail=e=>{H.phase='lobby';H.err=e;ptyPush(true)};
+ try{
+  if(ids.length<2)return fail('You need at least two people in the party.');
+  const E={watch:[],rated:{},liked:[],seen:new Set()},Ls=ids.map(id=>H.players[id].L||E),nm=ids.map(id=>H.players[id].name),sets=Ls.map(L=>new Set(L.watch)),dealt=new Set(H.dealt);
+  let ks=[...new Set(Ls.flatMap(L=>L.watch))].filter(k=>S.films[k]&&!dealt.has(k));const on=k=>sets.filter(s=>s.has(k)).length;
+  if(!ks.length)return fail(dealt.size?'You\'ve been through every film on your watchlists.':'Nobody has a watchlist loaded yet. At least one person needs one.');
+  await ptyFill(shuffle(ks.filter(k=>!S.films[k].ok)).sort((a,b)=>on(b)-on(a)).slice(0,60));if(PT!==me)return;
+  const Ts=Ls.map(ptyTaste),score=k=>{const ps=Ts.map(T=>pct(k,T)),h=fnv(k),sb=nm.filter((_,i)=>Ls[i].seen.has(h)||k in Ls[i].rated),l=on(k);
+   return{k,sb,l,p:Math.max(1,Math.min(99,Math.round(ps.reduce((a,b)=>a+b,0)/ps.length-.35*(Math.max(...ps)-Math.min(...ps))+6*Math.max(0,l-1)-10*sb.length)))}};
+  let cand=ks.map(k=>{const x=score(k),own=nm.filter((_,i)=>sets[i].has(k)).map(a=>a+'\'s');
+   return{k,p:x.p,tag:[x.l===ids.length?'On everyone\'s watchlist':`From ${names(own)} watchlist${own.length>1?'s':''}`,x.sb.length?`${names(x.sb)} ${x.sb.length===1?'has':'have'} seen it`:''].filter(Boolean).join('|')}}).sort((a,b)=>b.p-a.p);
+  const lf=moodFilter(H.opts.mood,cand);if(lf.active){cand=lf.list;if(!cand.length)return fail(`No film on your watchlists fits: ${lf.label}. Try another mood.`)}
+  const sc=localPick(H.opts.mood,cand,cand.length),pick=new Map(),q=Math.max(1,Math.floor(n/(2*ids.length)));
+  /* everyone with a watchlist gets a few of their own films in the deck, then the best matches fill it */
+  sets.forEach(s=>{let c=0;for(const x of sc){if(c>=q||pick.size>=n)break;if(s.has(x.k)){if(!pick.has(x.k))pick.set(x.k,x);c++}}});for(const x of sc){if(pick.size>=n)break;pick.set(x.k,x)}
+  let items=[...pick.values()].sort((a,b)=>b.s-a.s);
+  /* one wildcard: a film nobody has seen or listed, that suits the whole group */
+  const all=new Set(ks);let wild=Object.keys(S.films).filter(k=>S.films[k].ok&&!all.has(k)&&!dealt.has(k)).map(score).filter(x=>!x.sb.length&&x.p>=60).map(x=>({k:x.k,p:x.p,tag:'Wildcard|On nobody\'s watchlist'})).sort((a,b)=>b.p-a.p);
+  const wf=moodFilter(H.opts.mood,wild);if(wf.active)wild=wf.list;wild=shuffle(wild.slice(0,12)).slice(0,1);if(wild.length&&items.length>4){items=items.slice(0,n-1);items.splice(4,0,wild[0])}
+  await ptyFill(items.filter(x=>!S.films[x.k].ok||(!(PMAP&&PMAP[x.k])&&!S.films[x.k].pu)).map(x=>x.k));if(PT!==me)return;
+  H.items=items.map(x=>({k:x.k,p:x.p,tag:x.tag||'',why:x.why||''}));H.films=items.map(x=>{const f=S.films[x.k],o={};for(const a of ['k','n','y','d','c','l','rt','g','m','t','pu','u','ok'])if(f[a]!=null)o[a]=f[a];return o});
+  H.dealt.push(...items.map(x=>x.k));H.roster=ids;ids.forEach(id=>H.players[id].v={});H.round++;H.matches=[];H.pick=null;H.res=null;H.phase='play';ptyDeck();ptyPush(true)
+ }catch(e){if(PT===me)fail('Something went wrong while dealing. Try again.')}}
+function ptyCount(){const H=PT.H;if(H.phase!=='play')return;const ids=ptyIn();if(!ids.length)return;
+ H.items.forEach(x=>{if(ids.length>1&&!H.matches.includes(x.k)&&ids.every(id=>H.players[id].v[x.k]>0))H.matches.push(x.k)});
+ if(ids.every(id=>Object.keys(H.players[id].v).length>=H.items.length))ptyFinish()}
+function ptyFinish(){const H=PT.H,ids=ptyIn();H.res={ids:ids.map(id=>[id,H.players[id].name]),yes:Object.fromEntries(H.items.map(x=>[x.k,ids.filter(id=>H.players[id].v[x.k]>0)]))};H.phase='done';ptyPush(true)}
+function ptyRank(st,items){const N=st.res.ids.length,nm=Object.fromEntries(st.res.ids),a=items.map(x=>({...x,yes:(st.res.yes[x.k]||[]).map(i=>nm[i])})).sort((a,b)=>b.yes.length-a.yes.length||b.p-a.p);
+ return{N,all:a.filter(x=>x.yes.length===N),most:a.filter(x=>x.yes.length<N&&x.yes.length>=Math.max(2,Math.ceil(N/2))),some:a.filter(x=>x.yes.length&&x.yes.length<Math.max(2,Math.ceil(N/2)))}}
+function ptyPick(){const H=PT.H,r=ptyRank(H,H.items),l=r.all.length?r.all:r.most.length?r.most:r.some;if(!l.length)return;
+ const w=l.map(x=>Math.max(1,x.p-30)**2);let t=Math.random()*w.reduce((a,b)=>a+b,0),i=0;while(t>w[i]&&i<w.length-1)t-=w[i++];H.pick={k:l[i].k,no:Date.now()};ptyPush(true)}
+
+/* ---- every phone ---- */
+let ptyNeedAt=0,ptyProfAt=0;
+function ptyGot(m){
+ if(m.t==='end'){if(!PT.H)ptyStop('The host ended the party.');return}
+ if(m.t==='d'&&Array.isArray(m.items)&&Array.isArray(m.films)){
+  m.films.slice(0,60).forEach(f=>{if(!f||!f.n)return;const k=key(f.n,f.y);if(f.k!==k)return;const o=S.films[k]||(S.films[k]={k,n:ptyStr(f.n,200),y:ptyStr(f.y,4),ok:false});
+   if(f.ok&&!o.ok)details(o,f);if(tPath(f.pu)&&!o.pu)o.pu=f.pu;if(!o.u&&/^https:\/\/(boxd\.it|letterboxd\.com)\//.test(f.u||''))o.u=ptyStr(f.u,200)});
+  PT.deck={round:+m.round,items:m.items.slice(0,60).filter(x=>x&&S.films[x.k]).map(x=>({k:x.k,p:+x.p||0,tag:ptyStr(x.tag,300),why:ptyStr(x.why,200)}))};
+  if(PT.votes.round!==PT.deck.round)PT.votes={round:PT.deck.round,v:{}};ptySave();ptyDraw();return}
+ if(m.t!=='s'||!Array.isArray(m.players))return;
+ const old=PT.st;PT.st=m;PT.heard=Date.now();const my=m.players.find(p=>p.id===PT.id);
+ if(my&&my.pv!==PT.pv&&Date.now()-ptyProfAt>5000){ptyProfAt=Date.now();ptyToHost({t:'p',id:PT.id,pv:PT.pv,L:ptyLists(PT.who)})}
+ if(!my&&!PT.H)ptyMe();
+ if((m.phase==='play'||m.phase==='done')&&(!PT.deck||PT.deck.round!==m.round)&&Date.now()-ptyNeedAt>1500){ptyNeedAt=Date.now();ptyToHost({t:'need',id:PT.id})}
+ (m.matches||[]).forEach(k=>{const id=m.round+k;if(PT.toast.has(id))return;PT.toast.add(id);if(old&&old.round===m.round&&S.films[k])ptyToast(`It's a match! Everyone said yes to ${S.films[k].n}`)});
+ ptyDraw()}
+function ptyToast(t){const e=$('#ptyT');e.textContent=t;e.classList.add('on');clearTimeout(ptyToast.t);ptyToast.t=setTimeout(()=>e.classList.remove('on'),4200);try{navigator.vibrate&&navigator.vibrate([60,40,120])}catch(x){}}
+
+/* ---- screens ---- */
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
+.pty{position:fixed;inset:0;z-index:15;overflow:hidden auto;overscroll-behavior:contain;background:linear-gradient(rgb(18 8 6/.72),rgb(18 8 6/.94) 70%),url(img/bg-together.jpg) 50% 0/cover,var(--bg)}
+.ptyh{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:linear-gradient(rgb(10 3 2/.95),rgb(10 3 2/.8));border-bottom:1px solid var(--line)}
+.ptyh b{font:400 22px/1 Limelight,Anton,serif;color:#ffe9e4;text-shadow:0 0 10px #ff2a2a}.ptyh .btn{min-height:44px;padding:6px 14px}
+.ptyb{max-width:560px;margin-inline:auto;padding:18px 16px 60px}.ptyb>.panel+.panel{margin-top:16px}
+.ptycode{font:400 clamp(44px,15vw,64px)/1 Anton,Impact,sans-serif;letter-spacing:.14em;text-indent:.14em;text-align:center;color:var(--cream);margin:6px 0 12px}
+.ptyqr{display:block;width:min(200px,56vw);margin:0 auto 14px;border-radius:8px}
+.ptyp{list-style:none;margin:0;padding:0;display:grid;gap:8px}.ptyp li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:rgb(12 5 4/.6)}
+.ptyp li.away{opacity:.5}.ptyp small{color:var(--mute);text-align:right}.ptyp .ok{color:var(--gold)}
+.ptyw{display:grid;gap:8px;margin:0;padding:0;border:0}.ptyw label{display:flex;gap:12px;align-items:center;margin:0;min-height:48px;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:#0c0504;cursor:pointer}
+.ptyw label:has(:checked){border-color:var(--gold);background:rgb(234 176 74/.12)}.ptyw input[type=radio]{width:20px;min-height:20px;flex:none;accent-color:var(--gold)}.ptyw small{display:block;font-weight:400;color:var(--mute)}
+.ptyb .wide{width:100%;margin-top:16px}.ptyb .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ptyerr{color:var(--redt);margin:12px 0 0}
+.ptyin{font:400 28px/1 Anton,Impact,sans-serif!important;letter-spacing:.2em;text-align:center;text-transform:uppercase}
+.ptyt{position:fixed;left:50%;top:70px;z-index:30;translate:-50% -160px;width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:10px;background:var(--gold);color:#2e1a02;font-weight:700;text-align:center;box-shadow:0 12px 30px -8px #000;transition:translate .35s;visibility:hidden}
+.ptyt.on{translate:-50% 0;visibility:visible}.ptyb h3{margin-top:22px}.ptystat{text-align:center;margin:0 0 12px;color:var(--cream)}
+@media (prefers-reduced-motion:reduce){.ptyt{transition:none}}`}));
+document.body.insertAdjacentHTML('beforeend','<section class="pty" id="pty" hidden aria-label="Party mode"><div class="ptyh"><b>Filmder party</b><button class="btn ghost" id="ptyX">Close</button></div><div class="ptyb" id="ptyB"></div></section><div class="ptyt" id="ptyT" role="status"></div>');
+$('#ptyEntry').innerHTML='<h3>Everyone on their own phone</h3><p>Start a party, share the code, and each friend swipes on their own phone with their own Letterboxd lists.</p><div class="srow"><button class="btn red" data-pty="new">Start a party</button><button class="btn ghost" data-pty="code">Join with a code</button></div><p id="ptyBack" hidden><button class="linkb" data-pty="back">Go back to your party</button></p>';
+const ptyOpenUI=s=>{$('#pty').hidden=false;document.body.style.overflow='hidden';ptyScr='';ptyDraw(s)};
+function ptyHide(){$('#pty').hidden=true;document.body.style.overflow='';ptyScr='';ptyInvite='';ptyErr='';$('#ptyBack').hidden=!PT&&!ptySaved();if(!PT&&/party/.test(location.hash)){try{history.replaceState(null,'','#together')}catch(e){}route()}}
+let ptyForm=null;
+function ptyDraw(s){
+ if($('#pty').hidden)return;if(s)ptyForm=s;
+ const st=PT&&PT.st,inR=st&&(st.roster||[]).includes(PT.id),deck=PT&&PT.deck&&st&&PT.deck.round===st.round?PT.deck:null,left=deck?deck.items.filter(x=>!(x.k in PT.votes.v)):[];
+ const scr=!PT?(ptyForm||'code'):!st?'link':st.phase==='lobby'||st.phase==='dealing'?'lobby':st.phase==='play'?(!inR?'late':!deck?'link':left.length?'play'+st.round:'wait'+st.round):deck?'done'+st.round:'link';
+ const X=$('#ptyX');X.textContent=!PT?'Close':PT.H?'End party':'Leave';X.classList.remove('arm');
+ if(scr!==ptyScr){ptyScr=scr;$('#pty').scrollTop=0;ptyDk=null;ptyMake(scr,st,left)}
+ ptyFresh(scr,st,left)}
+const ptyWhos=()=>{const own=ptyGet(PTY_OWN),o=[];if(own)o.push(['own','My own Letterboxd lists',`${own.w.length} on the watchlist, ${own.r.length} rated. Loaded on this phone.`]);
+ S.friends.filter(F=>!F.sample&&F.name).forEach(F=>o.push(['f:'+F.id,`I'm ${F.name}`,`${F.watch.length} on the watchlist, ${Object.keys(F.rated).length} rated`]));
+ const me=S.sample?null:['me',ptyForm==='new'?'The lists in this Filmder':'I\'m the owner of this Filmder',`${S.watch.length} on the watchlist, ${Object.keys(S.rated).length} rated`];
+ if(me)ptyForm==='new'?o.unshift(me):o.push(me);o.push(['none','No lists, I\'ll just swipe','You still vote on everyone else\'s films']);return o};
+function ptyWhoHTML(sel){const w=ptyWhos();return w.map(([v,t,d])=>`<label><input type="radio" name="ptywho" value="${esc(v)}" ${v===sel?'checked':''}><span>${esc(t)}<small>${esc(d)}</small></span></label>`).join('')}
+function ptyMake(scr,st,left){
+ const B=$('#ptyB'),sv=ptyGet('filmder-party-me')||{};
+ if(scr==='new'||scr==='code'){const host=scr==='new',w=ptyWhos().map(x=>x[0]),sel=w.includes(sv.who)?sv.who:host&&w[0]==='me'?'me':w[0]==='own'?'own':'';
+  B.innerHTML=`<form class="panel" id="ptyF"><h2 class="big">${host?'Start a party':ptyInvite?'You\'re invited':'Join a party'}</h2>
+  ${host?'<p>Keep this page open while you play. Your phone runs the party.</p>':ptyInvite?`<p>Join party <b>${esc(ptyInvite)}</b> and pick tonight's film together.</p>`:'<label for="ptyC">Party code</label><input id="ptyC" class="ptyin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123">'}
+  <label for="ptyN">Your name</label><input id="ptyN" maxlength="24" autocomplete="given-name" placeholder="What your friends call you" value="${esc(sv.name||'')}">
+  <h3>Whose movie lists are you bringing?</h3><fieldset class="ptyw" id="ptyW" aria-label="Your movie lists">${ptyWhoHTML(sel)}</fieldset>
+  <label class="drop sm" for="ptyU">Load my own Letterboxd export (.zip)<input type="file" id="ptyU" accept=".zip,.csv" multiple></label>
+  <p class="hint" id="ptyUs">Get the file on letterboxd.com: Settings, Data, Export your data. It's saved on this phone for next time. In a party, only the host's phone gets your lists, and they're encrypted on the way.</p>
+  <p class="ptyerr" id="ptyE" role="alert"></p><button class="btn red wide">${host?'Create the party':'Join the party'}</button></form>`;
+  $('#ptyF').onsubmit=e=>{e.preventDefault();ptyGo(host)};
+  $('#ptyU').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const s=$('#ptyUs');s.textContent='Reading your lists…';
+   try{const n=await ptyImport(fs);if(!$('#ptyW'))return;$('#ptyW').innerHTML=ptyWhoHTML('own');if(n&&!$('#ptyN').value)$('#ptyN').value=n;s.textContent='Your lists are loaded and saved on this phone.'}catch(x){s.textContent='That file didn\'t look like a Letterboxd export. Use the ZIP from Settings, Data, Export your data.'}};
+  $('#ptyE').textContent=ptyErr;return}
+ if(scr==='link'){B.innerHTML=`<div class="panel" style="text-align:center"><div class="spinner"></div><p id="ptyLk">Connecting…</p></div>`;return}
+ if(scr==='late'){B.innerHTML='<div class="panel"><h2 class="big">You\'re in</h2><p>This round has already started. You\'ll play in the next one.</p></div><h3>Who\'s here</h3><ul class="ptyp" id="ptyP"></ul>';return}
+ if(scr==='lobby'){const H=PT.H;
+  B.innerHTML=`<div class="panel"><p class="ptystat">Party code</p><div class="ptycode">${esc(PT.code)}</div>${ptyQR(ptyLink(PT.code))}<div class="two"><button class="btn ${H?'red':'ghost'}" data-pty="share">Send invite</button><button class="btn ghost" data-pty="copy">Copy link</button></div><p class="hint c">Friends scan this, open the link, or type the code in Filmder under Together.</p></div>
+  <h3>Who's here <span class="cnt" id="ptyN2">1</span></h3><ul class="ptyp" id="ptyP"></ul>
+  ${H?`<div class="panel" style="margin-top:20px"><label for="ptyM" style="margin-top:0">Tonight's mood (optional)</label><input id="ptyM" autocomplete="off" placeholder="90s comedy, under 2 hours" value="${esc(H.opts.mood)}"><label for="ptyZ">Films in the deck</label><select id="ptyZ">${[8,12,16,20].map(n=>`<option ${n===H.opts.n?'selected':''}>${n}</option>`).join('')}</select><p class="ptyerr" id="ptyE" role="alert"></p><button class="btn red wide" id="ptyGoB" data-pty="deal">Start swiping</button></div>`:'<p class="ptystat" id="ptyWt" style="margin-top:20px"></p>'}`;return}
+ if(scr.startsWith('play')){B.innerHTML='<p class="ptystat" id="ptyPr"></p><div class="deck" id="deckY"></div><div class="ctrl"><button class="cb no" data-pty="no" aria-label="No"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button class="cb yes" data-pty="yes" aria-label="Yes"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg></button></div><p class="hint c">Right for yes, left for no. Nobody sees your answers until the end.</p><h3>Everyone\'s progress</h3><ul class="ptyp" id="ptyP"></ul>';
+  ptyDk=Deck($('#deckY'),{seen:false,onSwipe(it,v){if(!PT)return;PT.votes.v[it.k]=v;ptySave();ptyMe()},onEnd(){ptyDraw()}});ptyDk.load(left);return}
+ if(scr.startsWith('wait')){B.innerHTML=`<div class="panel"><h2 class="big">All swiped</h2><p>Results appear here as soon as everyone finishes.</p>${PT.H?'<button class="btn ghost wide" data-pty="finish">Show results now</button>':''}</div><h3>Everyone's progress</h3><ul class="ptyp" id="ptyP"></ul>`;return}
+ if(scr.startsWith('done')){const r=ptyRank(st,PT.deck.items),who=x=>`${names(x.yes)} said yes`,sec=(h,l,f,no)=>l.length||no?`<h3>${h} <span class="cnt">${l.length}</span></h3><ol class="short">${l.length?l.map(x=>row(x.k,x.p,f(x))).join(''):`<li class="empty">${no}</li>`}</ol>`:'';
+  B.innerHTML=`<div id="ptyWin"></div><h2 class="big">The results</h2><div id="ptyR">${sec(r.N>2?'Everyone said yes':'You both said yes',r.all,x=>x.tag.replace(/\|/g,'. '),'Nothing you all agreed on this round. The closest calls are below.')}${sec('Most of you said yes',r.most,who)}${sec(r.N>2?'A few said yes':'One of you said yes',r.some,who)}</div>
+  ${PT.H?`<button class="btn red wide" data-pty="pick" ${r.all.length||r.most.length||r.some.length?'':'disabled'}>Pick one for everyone</button><button class="btn ghost wide" data-pty="again">Play another round</button>`:'<p class="ptystat" style="margin-top:20px">The host can pick a film for everyone or start another round.</p>'}`;
+  PT.shown=0;$$('#ptyR li[data-k]').forEach(li=>{const sw=li.querySelector('.sw');getPoster(li.dataset.k).then(u=>{if(u&&sw.isConnected){sw.style.backgroundImage=`url("${u}")`;sw.style.backgroundSize='cover'}})})}}
+function ptyFresh(scr,st,left){
+ const lost=PT&&PT.net&&!PT.net.up,quiet=PT&&!PT.H&&PT.heard&&Date.now()-PT.heard>PTY_AWAY;
+ if(scr==='link')$('#ptyLk').textContent=lost||!PT.net?'Connecting…':Date.now()-PT.t0>9000&&!PT.heard?`Can't find party ${PT.code} yet. Check the code, and ask the host to keep Filmder open on their phone.`:'Joining the party…';
+ if(!st)return;
+ const ul=$('#ptyP');if(ul){const play=st.phase==='play';ul.innerHTML=(lost?'<li>Reconnecting…</li>':quiet?'<li>Waiting for the host\'s phone…</li>':'')+st.players.filter(p=>!/^(play|wait)/.test(scr)||st.roster.includes(p.id)).map(p=>`<li class="${p.on?'':'away'}"><span>${esc(p.name)}${p.id===PT.id?' (you)':''}</span><small class="${play&&p.prog>=st.n?'ok':''}">${!p.on?'Away':play?(st.roster.includes(p.id)?p.prog>=st.n?'Done':`${+p.prog} of ${+st.n}`:'Next round'):!p.pv?'Loading lists…':p.wn?`${+p.wn} on watchlist`:'Just swiping'}</small></li>`).join('')}
+ if(scr==='lobby'){$('#ptyN2').textContent=st.players.length;const b=$('#ptyGoB'),busy=st.phase==='dealing';
+  if(b){b.disabled=busy||st.players.filter(p=>p.on).length<2;b.textContent=busy?'Building the deck…':st.players.length<2?'Waiting for friends to join':`Start swiping, ${st.players.length} people`;$('#ptyE').textContent=st.err||''}
+  else $('#ptyWt').textContent=busy?'Building the deck…':'You\'re in. Waiting for the host to start.'}
+ if(scr.startsWith('play')&&PT.deck)$('#ptyPr').textContent=`Film ${Math.min(st.n,Object.keys(PT.votes.v).length+1)} of ${st.n}${st.matches.length?`, ${st.matches.length} match${st.matches.length>1?'es':''} so far`:''}`;
+ if(scr.startsWith('done')&&st.pick&&PT.shown!==st.pick.no){PT.shown=st.pick.no;ptyReveal(st.pick)}}
+function ptyReveal(pk){
+ const it=PT.deck.items.find(x=>x.k===pk.k);if(!it)return;const lis=$$('#ptyR li[data-k]'),win=lis.findIndex(l=>l.dataset.k===pk.k),steps=RM||win<0?0:lis.length*2+win+1;let s=0;
+ const tick=()=>{if(!PT||PT.shown!==pk.no||!$('#ptyWin'))return;lis.forEach(l=>l.classList.remove('hot'));if(s<steps){lis[s%lis.length].classList.add('hot');s++;setTimeout(tick,60+s*s*.9);return}
+  if(win>=0)lis[win].classList.add('hot');const W=$('#ptyWin');W.innerHTML=`<h2 class="big" style="text-align:center">Tonight you're watching</h2><div class="deck" id="ptyCd"></div><p class="c"><a href="${esc(lbUrl(S.films[it.k]))}" target="_blank" rel="noopener">See it on Letterboxd</a></p>`;
+  const c=card(it,false);c.style.setProperty('--d',0);$('#ptyCd').appendChild(c);$('#pty').scrollTo({top:0,behavior:RM?'auto':'smooth'})};tick()}
+async function ptyGo(host){
+ const E=$('#ptyE'),name=$('#ptyN').value.trim(),w=document.querySelector('input[name=ptywho]:checked');E.textContent='';
+ const code=host?'':ptyInvite||ptyCode($('#ptyC').value);if(!host&&!code){E.textContent='That code doesn\'t look right. It\'s 6 letters and numbers.';return}
+ if(!name){E.textContent='Type your name so friends know it\'s you.';$('#ptyN').focus();return}if(!w){E.textContent='Choose whose movie lists you\'re bringing.';return}
+ if(!(window.crypto&&crypto.subtle)){E.textContent='This browser can\'t join parties. Try Chrome or Safari.';return}
+ ptyPut('filmder-party-me',{name,who:w.value});const id=ptyHex(ptyRnd(8));
+ if(host){const b=$('#ptyF button');b.disabled=true;b.textContent='Creating…';const r=await ptyRelay();if(!b.isConnected)return;if(r<0){b.disabled=false;b.textContent='Create the party';E.textContent='Couldn\'t reach the party server. Check your internet, or try mobile data instead of Wi-Fi.';return}
+  const a=[...ptyRnd(40)].filter(x=>x<248).map(x=>PTY_ABC[x%31]),f=a.find(c=>PTY_ABC.indexOf(c)%PTY_RELAYS.length===r);ptyStart({role:'host',code:f+a.slice(-5).join(''),id,name,who:w.value})}
+ else ptyStart({role:'guest',code,id,name,who:w.value});ptyDraw()}
+/* the first relay that answers; the code's first letter tells guests which one it is */
+async function ptyRelay(){for(let i=0;i<PTY_RELAYS.length;i++){const ok=await new Promise(r=>{let w;const t=setTimeout(()=>{try{w.close()}catch(e){}r(false)},5000);try{w=new WebSocket(PTY_RELAYS[i],'mqtt');w.onopen=()=>{clearTimeout(t);w.close();r(true)};w.onerror=()=>{clearTimeout(t);r(false)}}catch(e){clearTimeout(t);r(false)}});if(ok)return i}return -1}
+const ptyResume=s=>{ptyOpenUI();ptyStart({role:s.role,code:s.code,id:s.id,name:s.name,who:s.who,pv:s.pv,votes:s.votes,deck:s.deck,H:s.H||undefined})};
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-pty]');if(!b)return;const a=b.dataset.pty;
+ if(a==='new'||a==='code'){if(PT){ptyOpenUI();return}ptyErr='';ptyInvite='';ptyOpenUI(a)}
+ if(a==='back'){if(PT)ptyOpenUI();else{const s=ptySaved();if(s)ptyResume(s)}}
+ if(!PT)return;
+ if(a==='yes')ptyDk&&ptyDk.swipe(1);if(a==='no')ptyDk&&ptyDk.swipe(-1);
+ if(a==='share'||a==='copy'){const url=ptyLink(PT.code);if(a==='share'&&navigator.share){try{await navigator.share({title:'Filmder party',text:`Join my Filmder party, code ${PT.code}`,url})}catch(x){}return}
+  try{await navigator.clipboard.writeText(url);ptyToast('Invite link copied')}catch(x){prompt('Copy this link',url)}}
+ if(!PT||!PT.H)return;
+ if(a==='deal')ptyDeal($('#ptyM').value.trim(),+$('#ptyZ').value);
+ if(a==='finish'&&PT.H.phase==='play')ptyFinish();if(a==='pick')ptyPick();
+ if(a==='again'){Object.assign(PT.H,{phase:'lobby',pick:null,err:''});ptyPush(true)}});
+/* keep taps and keys inside the party from reaching the page underneath */
+$('#ptyB').addEventListener('click',e=>{const li=e.target.closest('.short li[data-k]');if(li){e.stopPropagation();window.open(lbUrl(S.films[li.dataset.k]),'_blank','noopener')}});
+addEventListener('keydown',e=>{if($('#pty').hidden)return;if(e.key.startsWith('Arrow')&&!/input|select/i.test(e.target.tagName)){e.stopPropagation();if(ptyDk&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){e.preventDefault();ptyDk.swipe(e.key==='ArrowRight'?1:-1)}}},true);
+$('#ptyX').onclick=()=>{const X=$('#ptyX');if(!PT){ptyHide();return}if(!X.classList.contains('arm')){X.classList.add('arm');X.textContent=PT.H?'End for everyone?':'Leave for real?';return}ptyStop();ptyHide()};
+/* an invite link opens the join screen; a reload goes back into the party you were in */
+function ptyHash(){const c=ptyCode(location.hash);if(!c){if(location.hash==='#party'&&!PT)ptyOpenUI('new');return}if(PT){if(PT.code!==c)return;ptyOpenUI();return}
+ const s=ptySaved();if(s&&s.code===c){ptyResume(s);return}ptyInvite=c;ptyErr='';ptyOpenUI('code')}
+addEventListener('hashchange',ptyHash);
+/* the bundled lists arrive a moment after the page: refresh the choices, keeping what was typed */
+function ptyData(){if($('#ptyW')){const c=document.querySelector('input[name=ptywho]:checked');$('#ptyW').innerHTML=ptyWhoHTML(c?c.value:ptyForm==='new'?'me':(ptyGet('filmder-party-me')||{}).who)}}
 
 retaste();route();renderAll();deal();posterPanel();
 if(!(window.claude&&window.claude.use)){
  if(!TK){setDM('friends',false);setTimeout(()=>deckD.show(msg('Films your friends loved','The ones you haven\'t seen yet. For "For you" and "Because you liked", add a free TMDB key: pick either one and deal.','<button class="btn red" data-act="ddeal">Deal suggestions</button>')))}
  fetch('posters.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;PMAP=m;POSTERS=true;$$('.card').forEach(el=>posterOn(el,el.dataset.k));swatches();posterPanel()}).catch(()=>{});
  fetch('data.json').then(r=>r.ok?r.json():null).then(d=>{if(!d)return;let cur=null;try{cur=JSON.parse(localStorage.getItem(LS))}catch(e){}
-  if(cur&&!cur.sample&&cur.bundled===d.bundled)return;S=norm(d);retaste();renderAll();deal();save()}).catch(()=>{})}
+  if(cur&&!cur.sample&&cur.bundled===d.bundled)return;S=norm(d);retaste();renderAll();deal();save();ptyData()}).catch(()=>{})}
+ptyHash();
 deckD.show(msg('Find something new','Pick where suggestions come from, then deal. Nothing here changes your taste.','<button class="btn red" data-act="ddeal">Deal suggestions</button>'));
 
 (async()=>{
