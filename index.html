@@ -334,7 +334,7 @@ body:has(#v-import:not([hidden])) .backdrop{--bgi:url(img/bg-import.jpg);--bgp:5
     <li>On letterboxd.com, open <b>Settings</b>, go to the <b>Data</b> tab and choose <b>Export your data</b>.</li>
     <li>Save the ZIP file it gives you. No need to unzip it.</li>
     <li>Drop it in the box. Your watchlist, watched films, ratings and likes load in seconds.</li>
-    <li>Claude then looks up each film's genres, runtime, director and mood, about a minute per 100 films. You can start swiping while it works.</li>
+    <li>Genres, runtimes, directors and posters are filled in for you.</li>
    </ol>
    <div class="panel pbox" id="pbox"><h3>Real posters</h3><div id="pbody"><p class="hint">Checking…</p></div></div>
    <p class="hint">Letterboxd doesn't let apps like this sign in to your account, so the export is the way in. Import again whenever your lists change; your swipes and shortlist are kept.</p>
@@ -344,7 +344,7 @@ body:has(#v-import:not([hidden])) .backdrop{--bgi:url(img/bg-import.jpg);--bgp:5
    <div id="iprog" hidden><div class="prog"><i id="ibar"></i></div><p id="itext" class="hint"></p></div>
    <p id="istat" class="hint"></p>
    <div class="srow"><button class="btn ghost" id="enrichBtn" hidden>Look up missing details</button><button class="btn ghost" id="resetBtn">Back to sample data</button><button class="btn ghost" id="exportBtn">Save a copy of my data</button></div><p class="hint" id="exstat"></p>
-   <p class="hint">Your lists are saved privately to your Claude account for this page. People you share the link with see only their own lists. Film details come from Claude's own knowledge and can be off for obscure titles.</p>
+   <p class="hint">This loads into the account that's open now. To switch accounts or make a new one, tap your name at the top. Lists are saved in this browser only.</p>
   </div>
  </div>
 </section>
@@ -417,8 +417,8 @@ let S,TM,TFS={};
 function retaste(){TM=taste(S,null,true);TFS={};S.friends.forEach(F=>TFS[F.id]=taste(F,null,false))}
 
 /* saving: this browser first, then the private per-person store */
-const LS='reelpick-v1';let DB=null,UID=null,AI=null,saveT=0,saving=false,again=false,filmsDirty=false;
-function save(films){if(films)filmsDirty=true;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(flush,1500)}
+const AC=(()=>{try{const a=JSON.parse(localStorage.getItem('filmder-accounts'));if(a&&Array.isArray(a.list)&&a.list.some(x=>x.id===a.cur))return a;if(a&&Array.isArray(a.list))return{cur:'',list:a.list}}catch(e){}return{cur:'',list:[]}})(),acKey=id=>id==='mia'?'reelpick-v1':'filmder-a-'+id;let LS=AC.cur?acKey(AC.cur):'';let DB=null,UID=null,AI=null,saveT=0,saving=false,again=false,filmsDirty=false;
+function save(films){if(films)filmsDirty=true;acSave();clearTimeout(saveT);saveT=setTimeout(flush,1500)}
 async function flush(){
  if(!DB||!UID||S.sample)return;if(saving){again=true;return}saving=true;
  const base=`data/users/${UID}/`;
@@ -614,6 +614,7 @@ function noMatch(lf){return msg('Nothing matches',`None of the films left to dea
 async function deal(){
  const mood=$('#mood').value.trim(),id=++dealing;
  let cand=pool().map(k=>({k,p:pct(k,TM)})).sort((a,b)=>b.p-a.p);
+ if(!cand.length&&!S.watch.length){deckP.show(msg('Your watchlist is empty','Load your Letterboxd export in Import, or swipe right on films in Discover to add them here.'));return}
  if(!cand.length){deckP.show(msg('Nothing left to deal','You\'ve swiped your whole watchlist recently. Films you said no to come back after two days.'));return}
  const lf=moodFilter(mood,cand);if(lf.active){cand=lf.list;if(!cand.length){deckP.show(noMatch(lf));return}}
  let items=null;
@@ -631,7 +632,7 @@ async function tonightWild(mood,id){
  if(!buf||!buf.length){buf=[];
   try{
    if(AI)buf=(await aiSuggest('',mood)).map(x=>({k:x.k,why:x.why}));
-   else if(typeof tmdbSuggest==='function'&&typeof TK!=='undefined'&&TK)buf=(await tmdbSuggest('',mood)).map(x=>({k:x.k,why:x.why}));
+   else if(typeof tmdbSuggest==='function')buf=(await tmdbSuggest('',mood)).map(x=>({k:x.k,why:x.why}));
   }catch(e){aiErr(e)}
   if(!buf.length)buf=friendCand().slice(0,80).map(c=>({k:c.k,why:friendTag(c.k).split('|')[0]}));
   WC[mood]=buf;save(true)}
@@ -769,7 +770,7 @@ const deckD=Deck($('#deckD'),{seen:true,
  onEnd(){deckD.show(msg('That\'s the deck',S.sug.length?`${S.sug.length} saved suggestion${S.sug.length>1?'s':''} so far.`:'Nothing caught your eye this round.','<button class="btn red" data-act="ddeal">Deal more</button>'))}});
 async function dDeal(){
  const id=++dealingD,extra=$('#dmood').value.trim(),u=usual();let items=[];
- if(DM!=='friends'&&!AI&&!TK){tkAsk();return}
+ if(DM==='like'&&!AI&&!TK){tkAsk();return}
  if(0){deckD.show(msg('Claude suggestions need Claude','They turn on when this page runs inside Claude.',S.friends.length?'<button class="btn red" data-act="dfriends">Show friends\' favourites</button>':''));return}
  try{
   if(DM==='friends'){
@@ -800,7 +801,7 @@ function renderDisc(){
  const L=S.sug.filter(x=>S.films[x.k]);$('#sugN').textContent=L.length;
  $('#sugl').innerHTML=L.length?L.map(x=>row(x.k,pct(x.k,TM),x.why).replace(/<span><\/span><\/li>$/,`<button class="x" data-sugrm="${esc(x.k)}" aria-label="Remove ${esc(S.films[x.k].n)}">\u00d7</button></li>`)).join(''):'<li class="empty">Swipe right on a suggestion to keep it here.</li>';
  const thin=!S.sample&&!TM.nl&&TM.nw<=TM.n;
- $('#dnote').textContent=(DM==='friends'?'Films a friend rated 4\u2605 or more, or liked, that you haven\'t seen. ':AI?'Claude suggests films from your ratings, likes and watched films, then Filmder scores each against your taste. ':'Suggestions come from TMDB\'s recommendations for films you loved, then Filmder scores each against your taste. ')+'About one card in ten is a wildcard from outside your usual countries and decades.'+(thin?' Import your Letterboxd export again so suggestions skip everything you\'ve watched.':'');swatches()}
+ $('#dnote').textContent=(DM==='friends'?'Films a friend rated 4\u2605 or more, or liked, that you haven\'t seen. ':AI?'Claude suggests films from your ratings, likes and watched films, then Filmder scores each against your taste. ':(TK?'Suggestions come from TMDB\'s recommendations for films you loved, then Filmder scores each against your taste. ':'Well-reviewed films you haven\'t seen, scored against your taste. '))+'About one card in ten is a wildcard from outside your usual countries and decades.'+(thin?' Import your Letterboxd export again so suggestions skip everything you\'ve watched.':'');swatches()}
 
 /* together: you plus any friends who are in tonight */
 let TG=null;
@@ -851,7 +852,7 @@ async function loadFriend(files,id){
   if(S.friends.some(F=>F.sample)){S.friends=S.friends.filter(F=>!F.sample);for(const k in S.films){const f=S.films[k];for(const x of ['fw','fl'])if(f[x])f[x]=f[x].filter(i=>!/^s\d$/.test(i))}}
   let F=id&&S.friends.find(F=>F.id===id);
   if(!F){const m=(files[0]&&files[0].name||'').match(/letterboxd-(.+?)-\d{4}-\d{2}/i);F={id:'f'+Date.now().toString(36),name:m?m[1].slice(0,30):`Friend ${S.friends.length+1}`,on:true,watch:[],rated:{}};S.friends.push(F)}
-  F.watch=[...new Set(d.watch.map(addFilm))];F.rated={};d.rated.forEach(r=>F.rated[addFilm(r)]=r.r);flagsFriend(d,F.id);
+  F.watch=[...new Set(d.watch.map(addFilm))];F.rated={};d.rated.forEach(r=>F.rated[addFilm(r)]=r.r);flagsFriend(d,F.id);await acFill();
   prune();retaste();renderAll();save(true);$('#fstat').textContent=`Loaded ${fnm(F)}: ${F.watch.length} on their watchlist, ${d.watched.length} watched, ${d.rated.length} rated, ${d.liked.length} liked. You can rename them above.`;enrich()}
  catch(e){$('#fstat').textContent='That file didn\'t look like a Letterboxd export. Use the ZIP from Settings, Data, Export your data.'}}
 function renderFriend(){
@@ -923,10 +924,10 @@ async function loadMine(files){
   if(S.sample)S=blank();
   S.watch=[...new Set(d.watch.map(addFilm))];S.rated={};d.rated.forEach(r=>S.rated[addFilm(r)]=r.r);
   const w=new Set(d.watched.map(r=>key(r.n,r.y)));S.watch=S.watch.filter(k=>!w.has(k));S.sug=S.sug.filter(x=>S.films[x.k]&&!w.has(x.k)&&!(x.k in S.rated));S.watch=[...new Set([...S.watch,...S.sug.map(x=>x.k)])];S.seen=S.seen.filter(k=>S.watch.includes(k));
-  S.short=S.short.filter(x=>S.watch.includes(x.k));flags(d,'w','lk');
+  S.short=S.short.filter(x=>S.watch.includes(x.k));flags(d,'w','lk');S.impAt=Date.now();await acFill();
   prune();retaste();renderAll();save(true);
-  $('#istat').textContent=`Loaded ${S.watch.length} films from your watchlist, ${d.watched.length} watched films, ${d.rated.length} ratings and ${d.liked.length} likes.`+(AI?'':' Film details need Claude, which isn\'t available in this view, so matching uses titles only.');
-  enrich();deal()}
+  $('#istat').textContent=`Loaded ${S.watch.length} films from your watchlist, ${d.watched.length} watched films, ${d.rated.length} ratings and ${d.liked.length} likes.`+(n=>n?` ${n} rarer ones have no details, so they're matched less well.`:'')(S.watch.filter(k=>!S.films[k].ok).length);
+  enrich();acRest();deal()}
  catch(e){$('#istat').textContent=e&&e.message==='zip'?'Couldn\'t load the unzip tool. Unzip the export and drop watchlist.csv and ratings.csv instead.':'That didn\'t look like a Letterboxd export. Use the ZIP from Settings, Data, Export your data.'}}
 
 /* real posters: only in the installed desktop app, which may download files */
@@ -1029,10 +1030,10 @@ async function allPosters(retry){if(pall)return;pall=true;const ks=S.watch.slice
 
 /* shell */
 function ui(){
- $('#src').textContent=S.sample?'Sample watchlist. Import yours to make it your own.':`${S.watch.length} on your watchlist, ${TM.nw} watched, ${TM.n} rated, ${TM.nl} liked`+(TM.nl||TM.nw>TM.n?'':'. Import your Letterboxd export again to bring in your watched films and likes.');
+ $('#src').textContent=S.sample?'Sample watchlist. Import yours to make it your own.':`${S.watch.length} on your watchlist, ${TM.nw} watched, ${TM.n} rated, ${TM.nl} liked`+(TM.nl||TM.nw>TM.n||!TM.n?'':'. Import your Letterboxd export again to bring in your watched films and likes.');
  $('#aiNote').textContent=AI?'Claude reads your mood and picks from your watchlist.':'Matching your mood by keywords. Claude picks turn on when this page runs inside Claude.';
  const miss=AI?missing().length:0;$('#enrichBtn').hidden=!miss||enriching;$('#enrichBtn').textContent=`Look up details for ${miss} films`;
- $('#resetBtn').hidden=S.sample;nudge()}
+ $('#resetBtn').hidden=true;nudge()}
 function renderAll(){ui();renderShort();renderFriend();renderTaste();renderDisc()}
 function route(){const h=(location.hash||'#tonight').slice(1),v=['tonight','discover','together','taste','import'].includes(h)?h:'tonight';
  $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v))}
@@ -1103,6 +1104,7 @@ const hh=()=>document.documentElement.style.setProperty('--hh',$('header.top').o
 
 S=(()=>{try{const j=JSON.parse(localStorage.getItem(LS));if(j&&j.v===1){if(j.sample){const f=fresh();f.swipes=j.swipes||{};f.short=j.short||[];f.seen=j.seen||[];f.dx=j.dx||{};f.sug=(j.sug||[]).filter(x=>j.films&&j.films[x.k]);f.sug.forEach(x=>{f.films[x.k]=f.films[x.k]||j.films[x.k];if(!f.watch.includes(x.k))f.watch.push(x.k)});return f}return norm(j)}}catch(e){}return fresh()})();
 S.seen=[];
+const AC_CV=989268338;
 /* phone copy only: TMDB stands in for Claude in Discover, and fills in missing posters.
    The key is typed in on the phone and kept in that browser only. */
 const TK_LS='filmder-tmdb-key';let TK='';try{TK=localStorage.getItem(TK_LS)||''}catch(e){}
@@ -1155,6 +1157,7 @@ async function tWild(idx,skip,u,today,n,force){
   for(const k of rs){const why=wildLocal(S.films[k],u);if(why&&out.length<n)out.push({k,why,wild:true})}}
  return out}
 async function tmdbSuggest(seed,extra){
+ if(!TK)return acSuggest(seed,extra);
  const idx=knownIdx(),skip=new Set([...S.sug.map(x=>x.k),...Object.keys(S.dx)]),today=new Date().toISOString().slice(0,10),u=usual();
  const ss=seed?[seed]:shuffle(seeds().slice(0,80)).slice(0,10);
  const ids=await tpool(ss,tmdbId),src=ss.map((k,i)=>({k,id:ids[i]})).filter(x=>x.id);
@@ -1182,9 +1185,9 @@ function tPoster(k){const f=S.films[k];if(!f)return Promise.resolve('');if(PMAP[
  if(f.pu)return Promise.resolve(tImg(f.pu));if(!TK||f.tm===0)return Promise.resolve('');if(k in PC)return PC[k];
  return PC[k]=tmdbId(k).then(()=>{save(true);return f.pu?tImg(f.pu):''},()=>{delete PC[k];return ''}).then(u=>(PV[k]=u))}
 function tkAsk(bad){deckD.show(msg(bad?'That key didn\'t work':'Add a TMDB key',
- `${bad?'TMDB turned that key down. ':''}On the phone, "For you" and "Because you liked" come from TMDB (themoviedb.org). Make a free account there, open Settings, then API, and paste your API key here. It stays on this phone.`,
+ `${bad?'TMDB turned that key down. ':''}"Because you liked" needs a free key from TMDB (themoviedb.org). Make a free account there, open Settings, then API, and paste your API key here. It stays on this phone.`,
  '<div class="mrow"><input id="tkin" autocomplete="off" placeholder="Paste your TMDB API key"><button class="btn red" data-act="tksave">Save and deal</button></div>'))}
-function tkPanel(){return TK?'<p>TMDB key saved on this phone. It finds suggestions and posters for films added later. <button class="btn ghost" data-act="tkdel">Remove key</button></p>':'<p>Add a TMDB key in Discover to get posters for films added later.</p>'}
+function tkPanel(){return TK?'<p>TMDB key saved on this phone. It finds suggestions and posters for films added later. <button class="btn ghost" data-act="tkdel">Remove key</button></p>':'<p>Optional: add a free TMDB key for sharper suggestions and for rarer films. Pick "Because you liked" in Discover and deal.</p><p class="hint">Film details and posters come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>'}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act="tksave"],[data-act="tkdel"]');if(!a)return;
  if(a.dataset.act==='tkdel'){TK='';try{localStorage.removeItem(TK_LS)}catch(x){}posterPanel();return}
  const v=($('#tkin')||{}).value?.trim()||'';if(!/^[\w.-]{20,400}$/.test(v)){$('#tkin').focus();return}
@@ -1319,7 +1322,7 @@ function ptyHostGet(m){
   if(ch)ptyPush()}
  else if(m.t==='p'&&p&&m.L&&typeof m.L==='object'){const A=x=>(Array.isArray(x)?x:[]).slice(0,6000),add=a=>Array.isArray(a)&&a[0]?addFilm({n:ptyStr(a[0],200),y:ptyStr(a[1],4).replace(/\D/g,'')}):null;
   const L={watch:[...new Set(A(m.L.w).map(add).filter(Boolean))],rated:{},liked:A(m.L.l).filter(a=>Array.isArray(a)&&a[0]).map(a=>key(a[0],a[1])),seen:new Set(A(m.L.s).map(x=>ptyStr(x,8)))};
-  A(m.L.r).forEach(a=>{const k=add(a),r=+a[2];if(k&&r>0&&r<=5)L.rated[k]=r});p.L=L;p.wn=L.watch.length;p.pv=+m.pv||1;ptyPush()}
+  A(m.L.r).forEach(a=>{const k=add(a),r=+a[2];if(k&&r>0&&r<=5)L.rated[k]=r});p.L=L;p.wn=L.watch.length;p.pv=+m.pv||1;acFill();ptyPush()}
  else if(m.t==='need'&&H.items.length)ptyDeck()}
 const ptyDeck=()=>ptyToAll({t:'d',round:PT.H.round,items:PT.H.items,films:PT.H.films});
 /* the same taste model as the rest of the app, from the lists a guest sent */
@@ -1337,7 +1340,7 @@ async function ptyDeal(mood,n){
   const E={watch:[],rated:{},liked:[],seen:new Set()},Ls=ids.map(id=>H.players[id].L||E),nm=ids.map(id=>H.players[id].name),sets=Ls.map(L=>new Set(L.watch)),dealt=new Set(H.dealt);
   let ks=[...new Set(Ls.flatMap(L=>L.watch))].filter(k=>S.films[k]&&!dealt.has(k));const on=k=>sets.filter(s=>s.has(k)).length;
   if(!ks.length)return fail(dealt.size?'You\'ve been through every film on your watchlists.':'Nobody has a watchlist loaded yet. At least one person needs one.');
-  await ptyFill(shuffle(ks.filter(k=>!S.films[k].ok)).sort((a,b)=>on(b)-on(a)).slice(0,60));if(PT!==me)return;
+  await acFill();await ptyFill(shuffle(ks.filter(k=>!S.films[k].ok)).sort((a,b)=>on(b)-on(a)).slice(0,60));if(PT!==me)return;
   const Ts=Ls.map(ptyTaste),score=k=>{const ps=Ts.map(T=>pct(k,T)),h=fnv(k),sb=nm.filter((_,i)=>Ls[i].seen.has(h)||k in Ls[i].rated),l=on(k);
    return{k,sb,l,p:Math.max(1,Math.min(99,Math.round(ps.reduce((a,b)=>a+b,0)/ps.length-.35*(Math.max(...ps)-Math.min(...ps))+6*Math.max(0,l-1)-10*sb.length)))}};
   let cand=ks.map(k=>{const x=score(k),own=nm.filter((_,i)=>sets[i].has(k)).map(a=>a+'\'s');
@@ -1401,7 +1404,7 @@ document.head.appendChild(Object.assign(document.createElement('style'),{textCon
 document.body.insertAdjacentHTML('beforeend','<section class="pty" id="pty" hidden aria-label="Party mode"><div class="ptyh"><b>Filmder party</b><button class="btn ghost" id="ptyX">Close</button></div><div class="ptyb" id="ptyB"></div></section><div class="ptyt" id="ptyT" role="status"></div>');
 $('#ptyEntry').innerHTML='<h3>Everyone on their own phone</h3><p>Start a party, share the code, and each friend swipes on their own phone with their own Letterboxd lists.</p><div class="srow"><button class="btn red" data-pty="new">Start a party</button><button class="btn ghost" data-pty="code">Join with a code</button></div><p id="ptyBack" hidden><button class="linkb" data-pty="back">Go back to your party</button></p>';
 const ptyOpenUI=s=>{$('#pty').hidden=false;document.body.style.overflow='hidden';ptyScr='';ptyDraw(s)};
-function ptyHide(){$('#pty').hidden=true;document.body.style.overflow='';ptyScr='';ptyInvite='';ptyErr='';$('#ptyBack').hidden=!PT&&!ptySaved();if(!PT&&/party/.test(location.hash)){try{history.replaceState(null,'','#together')}catch(e){}route()}}
+function ptyHide(){$('#pty').hidden=true;document.body.style.overflow='';ptyScr='';ptyInvite='';ptyErr='';$('#ptyBack').hidden=!PT&&!ptySaved();if(!PT&&/party/.test(location.hash)){try{history.replaceState(null,'','#together')}catch(e){}route()}if(!AC.cur&&!PT)acOpen('pick')}
 let ptyForm=null;
 function ptyDraw(s){
  if($('#pty').hidden)return;if(s)ptyForm=s;
@@ -1412,25 +1415,25 @@ function ptyDraw(s){
  ptyFresh(scr,st,left)}
 const ptyWhos=()=>{const own=ptyGet(PTY_OWN),o=[];if(own)o.push(['own','My own Letterboxd lists',`${own.w.length} on the watchlist, ${own.r.length} rated. Loaded on this phone.`]);
  S.friends.filter(F=>!F.sample&&F.name).forEach(F=>o.push(['f:'+F.id,`I'm ${F.name}`,`${F.watch.length} on the watchlist, ${Object.keys(F.rated).length} rated`]));
- const me=S.sample?null:['me',`I'm ${PTY_OWNER}`,`${S.watch.length} on the watchlist, ${Object.keys(S.rated).length} rated`];
- if(me)ptyForm==='new'?o.unshift(me):o.push(me);o.push(['none','No lists, I\'ll just swipe','You still vote on everyone else\'s films']);return o};
+ const me=S.sample?null:['me',(acMine()||{}).auto?'My Letterboxd lists':`I'm ${acName()}`,`${S.watch.length} on the watchlist, ${Object.keys(S.rated).length} rated`];
+ if(me)ptyForm==='new'||AC.cur?o.unshift(me):o.push(me);o.push(['none','No lists, I\'ll just swipe','You still vote on everyone else\'s films']);return o};
 function ptyWhoHTML(sel){const w=ptyWhos();return w.map(([v,t,d])=>`<label><input type="radio" name="ptywho" value="${esc(v)}" ${v===sel?'checked':''}><span>${esc(t)}<small>${esc(d)}</small></span></label>`).join('')}
 function ptyMake(scr,st,left){
  const B=$('#ptyB'),sv=ptyGet('filmder-party-me')||{};
- if(scr==='new'||scr==='code'){const host=scr==='new',w=ptyWhos().map(x=>x[0]),sel=w.includes(sv.who)?sv.who:host&&w[0]==='me'?'me':w[0]==='own'?'own':'';
+ if(scr==='new'||scr==='code'){const host=scr==='new',w=ptyWhos().map(x=>x[0]),sel=w.includes(sv.who)?sv.who:(host||AC.cur)&&w[0]==='me'?'me':w[0]==='own'?'own':'';
   B.innerHTML=`<form class="panel" id="ptyF"><h2 class="big">${host?'Start a party':ptyInvite?'You\'re invited':'Join a party'}</h2>
   ${host?'<p>Keep this page open while you play. Your phone runs the party.</p>':ptyInvite?`<p>Join party <b>${esc(ptyInvite)}</b> and pick tonight's film together.</p>`:'<label for="ptyC">Party code</label><input id="ptyC" class="ptyin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123">'}
-  <label for="ptyN">Your name</label><input id="ptyN" maxlength="24" autocomplete="given-name" placeholder="What your friends call you" value="${esc(sv.name||'')}">
+  <label for="ptyN">Your name</label><input id="ptyN" maxlength="24" autocomplete="given-name" placeholder="What your friends call you" value="${esc(sv.name||(AC.cur?acName():''))}">
   <h3>Whose movie lists are you bringing?</h3><fieldset class="ptyw" id="ptyW" aria-label="Your movie lists">${ptyWhoHTML(sel)}</fieldset>
   <label class="drop sm" for="ptyU">Load my own Letterboxd export (.zip)<input type="file" id="ptyU" accept=".zip,.csv" multiple></label>
   <p class="hint" id="ptyUs">Get the file on letterboxd.com: Settings, Data, Export your data. It's saved on this phone for next time. In a party, only the host's phone gets your lists, and they're encrypted on the way.</p>
   <p class="ptyerr" id="ptyE" role="alert"></p><button class="btn red wide">${host?'Create the party':'Join the party'}</button></form>`;
   $('#ptyF').onsubmit=e=>{e.preventDefault();ptyGo(host)};
   /* choosing "I'm Noam" fills in the name too, unless another name was typed */
-  const nmOf=v=>v==='me'?PTY_OWNER:(S.friends.find(F=>'f:'+F.id===v)||{}).name||'',fillN=()=>{const c=document.querySelector('input[name=ptywho]:checked'),n=c&&nmOf(c.value),i=$('#ptyN');if(n&&(!i.value||i.value===PTY_OWNER||S.friends.some(F=>F.name===i.value)))i.value=n.slice(0,24)};
+  const nmOf=v=>v==='me'?acName():(S.friends.find(F=>'f:'+F.id===v)||{}).name||'',fillN=()=>{const c=document.querySelector('input[name=ptywho]:checked'),n=c&&nmOf(c.value),i=$('#ptyN');if(n&&(!i.value||i.value===acName()||S.friends.some(F=>F.name===i.value)))i.value=n.slice(0,24)};
   $('#ptyW').addEventListener('change',fillN);
   $('#ptyU').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const s=$('#ptyUs');s.textContent='Reading your lists…';
-   try{const n=await ptyImport(fs);if(!$('#ptyW'))return;$('#ptyW').innerHTML=ptyWhoHTML('own');if(n&&!$('#ptyN').value)$('#ptyN').value=n;s.textContent='Your lists are loaded and saved on this phone.'}catch(x){s.textContent='That file didn\'t look like a Letterboxd export. Use the ZIP from Settings, Data, Export your data.'}};
+   try{const nw=!AC.cur,n=nw?await acCreate($('#ptyN').value.trim(),fs):await ptyImport(fs);if(!$('#ptyW'))return;$('#ptyW').innerHTML=ptyWhoHTML(nw?'me':'own');if(n&&!$('#ptyN').value)$('#ptyN').value=n;s.textContent='Your lists are loaded and saved on this phone.'}catch(x){s.textContent='That file didn\'t look like a Letterboxd export. Use the ZIP from Settings, Data, Export your data.'}};
   $('#ptyE').textContent=ptyErr;return}
  if(scr==='link'){B.innerHTML=`<div class="panel" style="text-align:center"><div class="spinner"></div><p id="ptyLk">Connecting…</p></div>`;return}
  if(scr==='late'){B.innerHTML='<div class="panel"><h2 class="big">You\'re in</h2><p>This round has already started. You\'ll play in the next one.</p></div><h3>Who\'s here</h3><ul class="ptyp" id="ptyP"></ul>';return}
@@ -1465,10 +1468,11 @@ async function ptyGo(host){
  const code=host?'':ptyInvite||ptyCode($('#ptyC').value);if(!host&&!code){E.textContent='That code doesn\'t look right. It\'s 6 letters and numbers.';return}
  if(!name){E.textContent='Type your name so friends know it\'s you.';$('#ptyN').focus();return}if(!w){E.textContent='Choose whose movie lists you\'re bringing.';return}
  if(!(window.crypto&&crypto.subtle)){E.textContent='This browser can\'t join parties. Try Chrome or Safari.';return}
- ptyPut('filmder-party-me',{name,who:w.value});const id=ptyHex(ptyRnd(8));
+ let who=w.value;if(!AC.cur&&(who==='me'||who.startsWith('f:'))&&acAdopt(who))who='me';if(who==='me')acNamed(name);
+ ptyPut('filmder-party-me',{name,who});const id=ptyHex(ptyRnd(8));
  if(host){const b=$('#ptyF button');b.disabled=true;b.textContent='Creating…';const r=await ptyRelay();if(!b.isConnected)return;if(r<0){b.disabled=false;b.textContent='Create the party';E.textContent='Couldn\'t reach the party server. Check your internet, or try mobile data instead of Wi-Fi.';return}
-  const a=[...ptyRnd(40)].filter(x=>x<248).map(x=>PTY_ABC[x%31]),f=a.find(c=>PTY_ABC.indexOf(c)%PTY_RELAYS.length===r);ptyStart({role:'host',code:f+a.slice(-5).join(''),id,name,who:w.value})}
- else ptyStart({role:'guest',code,id,name,who:w.value});ptyDraw()}
+  const a=[...ptyRnd(40)].filter(x=>x<248).map(x=>PTY_ABC[x%31]),f=a.find(c=>PTY_ABC.indexOf(c)%PTY_RELAYS.length===r);ptyStart({role:'host',code:f+a.slice(-5).join(''),id,name,who})}
+ else ptyStart({role:'guest',code,id,name,who});ptyDraw()}
 /* the first relay that answers; the code's first letter tells guests which one it is */
 async function ptyRelay(){for(let i=0;i<PTY_RELAYS.length;i++){const ok=await new Promise(r=>{let w;const t=setTimeout(()=>{try{w.close()}catch(e){}r(false)},5000);try{w=new WebSocket(PTY_RELAYS[i],'mqtt');w.onopen=()=>{clearTimeout(t);w.close();r(true)};w.onerror=()=>{clearTimeout(t);r(false)}}catch(e){clearTimeout(t);r(false)}});if(ok)return i}return -1}
 const ptyResume=s=>{ptyOpenUI();ptyStart({role:s.role,code:s.code,id:s.id,name:s.name,who:s.who,pv:s.pv,votes:s.votes,deck:s.deck,H:s.H||undefined})};
@@ -1494,13 +1498,165 @@ function ptyHash(){const c=ptyCode(location.hash);if(!c){if(location.hash==='#pa
 addEventListener('hashchange',ptyHash);
 /* the bundled lists arrive a moment after the page: refresh the choices, keeping what was typed */
 function ptyData(){if($('#ptyW')){const c=document.querySelector('input[name=ptywho]:checked');$('#ptyW').innerHTML=ptyWhoHTML(c?c.value:ptyForm==='new'?'me':(ptyGet('filmder-party-me')||{}).who)}}
+/* phone copy only: accounts. Each person has their own lists, swipes and suggestions, kept in this browser.
+   AC = {cur, list:[{id,name,auto}]} and acKey() are set up next to LS, before the saved state is read.
+   Ids: 'mia' and the bundled friends' ids come with the page (data.json); accounts made here start with 'u'. */
+let ACD=null,acCatP=null,acScr='',acNet=null,acTick=0;
+const acMine=()=>AC.list.find(a=>a.id===AC.cur),acName=()=>(acMine()||{}).name||PTY_OWNER;
+const acStore=()=>ptyPut('filmder-accounts',AC);
+/* browsers give a site about 5 MB. Films that are only marked as seen are saved without the parts the
+   catalogue can fill in again (tagline, runtime, moods, poster); taste doesn't use those. */
+function acPack(s){const on=new Set([...s.watch,...Object.keys(s.rated),...s.short.map(x=>x.k),...s.sug.map(x=>x.k),...s.friends.flatMap(F=>[...F.watch,...Object.keys(F.rated)])]),films={};
+ for(const k in s.films){const f=s.films[k];if(f.tm&&f.ok&&!on.has(k)&&!f.lk&&!(f.fl&&f.fl.length)){const{t,rt,m,pu,...r}=f;films[k]=r}else films[k]=f}
+ return{...s,films}}
+function acSave(){if(!LS)return true;try{localStorage.setItem(LS,JSON.stringify(acPack(S)));return true}catch(e){note('Filmder\'s storage on this phone is full, so recent changes aren\'t being saved. Remove an account nobody uses here.');return false}}
+
+/* ---- the catalogue: details and posters for well-known films, so nobody needs a key ---- */
+const acCat=()=>acCatP||(acCatP=fetch('catalog.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(c=>{const m=new Map();c.f.forEach(r=>m.set(key(r[0],r[1]),r));return{m,g:c.g,p:c.p}}).catch(()=>{acCatP=null;return null}));
+function acPut(f,r,g){if(!f.ok)details(f,{g:r[4].map(i=>g[i]),m:r[5],rt:r[6],d:r[7],c:r[8],l:r[9],t:r[10]});else if(f.t==null)Object.assign(f,{t:r[10],rt:r[6]||null,m:r[5]});f.tm=r[2];if(!f.pu&&tPath(r[3]))f.pu=r[3]}
+async function acFill(){
+ const C=await acCat(),me=S;if(!C)return;
+ for(const k in me.films){const f=me.films[k];if(f.ok&&f.pu&&f.t!=null)continue;const y=+f.y||0,r=C.m.get(k)||(y&&(C.m.get(key(f.n,y-1))||C.m.get(key(f.n,y+1))));if(r)acPut(f,r,C.g)}
+ me.cv=AC_CV}
+/* films the catalogue doesn't have: look them up too, if this phone has a TMDB key */
+async function acRest(){
+ if(!TK)return;const me=S,ks=[...new Set([...me.watch,...Object.keys(me.rated)])].filter(k=>me.films[k]&&!me.films[k].ok).slice(0,400);if(!ks.length)return;
+ try{await tpool(ks,async k=>{if(S!==me)return;if(await tmdbId(k))await tDetails(k)})}catch(e){}
+ if(S===me){retaste();renderAll();save(true)}}
+/* suggestions without a key: the best-reviewed catalogue films that fit this person's taste */
+async function acSuggest(seed,extra){
+ const C=await acCat();if(!C)throw new Error('catalogue');
+ const idx=knownIdx(),skip=new Set([...S.sug.map(x=>x.k),...Object.keys(S.dx)]),u=usual(),c=[];let i=0;
+ /* the first C.p films are the well-known ones; the rest only fill in details */
+ for(const [k,r] of C.m){if(i++>=C.p)break;if(r[11]<6.9||r[6]<40||!r[3]||skip.has(k)||isKnown(idx,r[0],+r[1]))continue;const f=S.films[k]||{k,n:r[0],y:r[1],ok:false};if(!f.ok)acPut(f,r,C.g);c.push({k,f,s:pct2(f)+14*(r[11]-7)+Math.random()*12-(TM.n||TM.nl?0:i/25)})}
+ c.sort((a,b)=>b.s-a.s);
+ /* moodFilter reads films from S, so lend it the candidates, then keep only the ones used */
+ const had=new Set(Object.keys(S.films));c.forEach(x=>{if(!had.has(x.k))S.films[x.k]=x.f});
+ const lf=moodFilter(extra||'',c);let l=lf.active?lf.list:c;const main=l.slice(0,22),ms=new Set(main.map(x=>x.k));
+ const wild=shuffle(l.slice(22,400)).map(x=>({...x,why:wildLocal(x.f,u)})).filter(x=>x.why).slice(0,3);wild.forEach(x=>ms.add(x.k));
+ c.forEach(x=>{if(!had.has(x.k)&&!ms.has(x.k))delete S.films[x.k]});
+ return[...main.map(x=>({k:x.k,why:tWhy(x.k,[])||`A well-loved ${((x.f.g||[])[0]||'film').toLowerCase()==='film'?'film':x.f.g[0].toLowerCase()+' film'} you haven't seen`,wild:false})),...wild.map(x=>({k:x.k,why:x.why,wild:true}))]}
+const pct2=f=>Math.round(55+44*Math.tanh(1.5*raw(f,TM)));
+
+/* ---- accounts ---- */
+/* the bundled data seen by one of the people in it: their lists become "yours", everyone else is a friend */
+function acAs(d,id){
+ d=JSON.parse(JSON.stringify(d));if(id==='mia')return norm(d);
+ const F=d.friends.find(F=>F.id===id);if(!F)return null;
+ const s=Object.assign(blank(),{films:d.films,watch:F.watch,rated:F.rated,bundled:d.bundled});
+ for(const k in s.films){const f=s.films[k],w=f.w,l=f.lk,fw=(f.fw||[]).filter(i=>i!==id),fl=(f.fl||[]).filter(i=>i!==id);const iw=(f.fw||[]).includes(id)||k in F.rated,il=(f.fl||[]).includes(id);
+  delete f.w;delete f.lk;delete f.fw;delete f.fl;if(iw)f.w=1;if(il)f.lk=1;if(w)fw.push('mia');if(l)fl.push('mia');if(fw.length)f.fw=fw;if(fl.length)f.fl=fl}
+ s.friends=[{id:'mia',name:PTY_OWNER,on:true,watch:d.watch,rated:d.rated},...d.friends.filter(x=>x.id!==id)];return norm(s)}
+const acData=()=>fetch('data.json').then(r=>r.ok?r.json():null).catch(()=>null);
+const acBundled=()=>ACD?[{id:'mia',name:PTY_OWNER},...ACD.friends.filter(F=>!F.sample&&F.name).map(F=>({id:F.id,name:F.name}))]:[];
+function acUse(id,name,s){if(!AC.list.some(a=>a.id===id))AC.list.push({id,name});AC.cur=id;LS=acKey(id);if(s){S=s;acSave()}acStore();acHead()}
+/* open another account: a reload gives it a clean page */
+function acGo(id,name){ptyPut(PTY_LS,null);ptyPut('filmder-party-me',null);if(!AC.list.some(a=>a.id===id))AC.list.push({id,name});AC.cur=id;acStore();acReload('#tonight')}
+function acReload(h){LS='';try{history.replaceState(null,'',h)}catch(e){}location.reload()}
+async function acCreate(name,files){
+ const was={cur:AC.cur,LS,S},id='u'+Date.now().toString(36);let nm=name;
+ if(files){const d=await readExport(files);if(!d.watch.length&&!d.rated.length&&!d.watched.length)throw new Error('empty');const m=(files[0].name||'').match(/letterboxd-(.+?)-\d{4}-\d{2}/i);if(!nm&&m)nm=m[1].slice(0,24)}
+ LS=acKey(id);S=blank();if(files)await loadMine(files);
+ if(!acSave()){try{localStorage.removeItem(LS)}catch(e){}LS=was.LS;S=was.S;retaste();renderAll();const e=new Error('full');e.code='full';throw e}
+ AC.list.push({id,name:nm||'My account',...(name?{}:{auto:1})});AC.cur=id;acStore();ptyPut('filmder-party-me',null);acHead();return nm||''}
+/* someone joined a party as one of the bundled people: that's their account from now on */
+function acAdopt(who){const id=who==='me'?'mia':who.slice(2),b=acBundled().find(x=>x.id===id),s=b&&acAs(ACD,id);if(!s)return false;acUse(id,b.name,s);retaste();renderAll();return true}
+function acNamed(n){const a=acMine();if(a&&a.auto&&n){a.name=n;delete a.auto;acStore();acHead()}}
+
+async function acBoot(){
+ if(AC.cur&&/^u/.test(AC.cur)&&S.sample){AC.list=AC.list.filter(a=>a.id!==AC.cur);AC.cur='';LS='';acStore()}
+ const id=AC.cur;acHead();if(!id&&!/^#party/.test(location.hash))acOpen('pick');
+ fetch('posters.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;PMAP=m;POSTERS=true;$$('.card').forEach(el=>posterOn(el,el.dataset.k));swatches();posterPanel()}).catch(()=>{});
+ if(!/^u/.test(id)){
+  const d=await acData();
+  if(d&&id===AC.cur){ACD=d;
+   if(id){const cur=S.sample?null:S;
+    if(!cur||(cur.bundled!==d.bundled&&!(cur.impAt>d.bundled*1000))){const n=acAs(d,id);
+     if(n){if(cur){/* newer lists, same person: keep what they did on this phone */
+       Object.assign(n.swipes,cur.swipes);Object.assign(n.dx,cur.dx);const fl=k=>n.films[k]||(cur.films[k]?n.films[k]=cur.films[k]:null);
+       n.sug=cur.sug.filter(x=>fl(x.k)&&!n.films[x.k].w);n.sug.forEach(x=>{if(!n.watch.includes(x.k))n.watch.push(x.k)});n.short=cur.short.filter(x=>fl(x.k)&&n.watch.includes(x.k))}
+      S=n;retaste();renderAll();deal();save()}}}
+   else{
+    /* before accounts, somebody may have loaded their own lists over the bundled ones: keep those as their account */
+    try{const o=JSON.parse(localStorage.getItem('reelpick-v1'));if(o&&!o.sample&&o.watch&&o.watch.length){const ws=new Set(d.watch);if(o.watch.filter(k=>ws.has(k)).length<o.watch.length/2){const i='u'+Date.now().toString(36);delete o.bundled;localStorage.removeItem('reelpick-v1');localStorage.setItem(acKey(i),JSON.stringify(o));AC.list.push({id:i,name:'My lists'});acStore()}}}catch(e){}
+    S=norm(JSON.parse(JSON.stringify(d)));retaste();renderAll();deal()}
+   ptyData();if(acScr==='pick')acDraw()}}
+ if(AC.cur&&S.cv!==AC_CV){const me=S;await acFill();if(S===me){retaste();renderAll();deal();save(true);swatches()}}
+ acRest()}
+
+/* ---- moving an account to another phone, over the same encrypted relay as the party ---- */
+function acStopNet(){if(acNet)acNet.close();acNet=null;clearInterval(acTick)}
+async function acSend(){
+ const B=$('#acB'),r=await ptyRelay();if(acScr!=='send')return;if(r<0){$('#acMsg').textContent='Couldn\'t connect. Check your internet and try again.';return}
+ const a=[...ptyRnd(60)].filter(x=>x<248).map(x=>PTY_ABC[x%31]),f=a.find(c=>PTY_ABC.indexOf(c)%PTY_RELAYS.length===r),code=f+a.slice(-5).join(''),keys=await ptyKeys('ACCOUNT-'+code),sent={};if(acScr!=='send')return;
+ const net=acNet=ptyNet(PTY_RELAYS[r],keys,'g',m=>{if(acNet!==net)return;const to=ptyStr(m.id,20);
+  if(m.t==='get'&&Date.now()-(sent[to]||0)>15000){sent[to]=Date.now();net.send('h',{t:'acct',to,id:AC.cur,name:acName(),S:acPack(S)});$('#acMsg').textContent='Sending your account…'}
+  if(m.t==='got'){$('#acMsg').textContent='Done. Your account is on the other phone.';acStopNet()}},()=>{});
+ $('#acCode').textContent=code;$('#acMsg').textContent='Waiting for the other phone. Keep this page open.'}
+async function acFetch(code){
+ const E=$('#acMsg'),id=ptyHex(ptyRnd(8));acStopNet();E.textContent='Connecting…';const keys=await ptyKeys('ACCOUNT-'+code);if(acScr!=='get')return;const t0=Date.now();
+ const net=acNet=ptyNet(PTY_RELAYS[PTY_ABC.indexOf(code[0])%PTY_RELAYS.length],keys,'h',m=>{
+  if(acNet!==net||m.t!=='acct'||m.to!==id||!m.S||typeof m.S!=='object'||!m.S.films)return;
+  net.send('g',{t:'got',id});acStopNet();
+  const aid=/^(mia|[fu][a-z0-9]{1,16})$/.test(m.id)?m.id:'u'+Date.now().toString(36),name=ptyStr(m.name,24)||'My account',s=norm(m.S);s.sample=false;for(const k in s.films){const f=s.films[k];if(!f||typeof f!=='object'){delete s.films[k];continue}if(f.u&&!/^https:\/\//.test(f.u))delete f.u}
+  const has=AC.list.some(a=>a.id===aid);
+  $('#acB').innerHTML=`<div class="panel"><h2 class="big">Found ${esc(name)}</h2><p>${s.watch.length} films on the watchlist, ${Object.keys(s.rated).length} rated.</p>${has?`<p>${esc(name)} is already on this phone. This replaces that copy.</p>`:''}<p class="ptyerr" id="acMsg" role="alert"></p><button class="btn red wide" id="acTake">${has?'Replace it':'Add to this phone'}</button></div>`;
+  $('#acTake').onclick=()=>{let ok=true;try{localStorage.setItem(acKey(aid),JSON.stringify(acPack(s)))}catch(e){ok=false}if(!ok){$('#acMsg').textContent='There isn\'t enough room on this phone. Remove an account nobody uses here first.';return}
+   const a=AC.list.find(a=>a.id===aid);if(a)a.name=name;acGo(aid,name)}},()=>{if(acNet===net&&net.up)ask()});
+ const ask=()=>{if(acNet!==net)return;if(net.up)net.send('g',{t:'get',id});const m=$('#acMsg');if(m)m.textContent=Date.now()-t0>14000?'Can\'t find that code yet. Check it, and keep the code showing on the other phone.':'Looking for your account…'};
+ acTick=setInterval(ask,4000)}
+
+/* ---- screens ---- */
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
+#ac{z-index:14}.aclist{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}
+.aclist button{width:100%;display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 16px;border:1.5px solid var(--line);border-radius:12px;background:#0c0504;color:var(--cream);font:inherit;font-weight:700;font-size:18px;text-align:left;cursor:pointer}
+.aclist button:hover,.aclist .on{border-color:var(--gold)}.aclist small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
+.aclist i{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(160deg,var(--gold),#a5341f);color:#2e1a02;font:400 22px/1 Anton,Impact,sans-serif;text-transform:uppercase}
+.acbtn{margin-top:8px;min-height:44px;padding:6px 14px 6px 8px;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:22px;background:rgb(12 5 4/.7);color:var(--cream);font:inherit;font-weight:700;cursor:pointer}
+.acbtn i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#2e1a02;font:400 16px/1 Anton,Impact,sans-serif;text-transform:uppercase}.brand .acbtn small{font:400 14px/1 inherit;font-family:inherit;letter-spacing:0;text-transform:none;margin:0;color:var(--mute)}`}));
+document.body.insertAdjacentHTML('beforeend','<section class="pty" id="ac" hidden aria-label="Accounts"><div class="ptyh"><b>Filmder</b><button class="btn ghost" id="acX">Close</button></div><div class="ptyb" id="acB"></div></section>');
+$('#src').insertAdjacentHTML('afterend','<button class="acbtn" id="acBtn" hidden></button>');
+$('#acBtn').onclick=()=>acOpen('pick');
+const acDot=n=>`<i aria-hidden="true">${esc([...String(n)][0]||'?')}</i>`;
+function acHead(){const b=$('#acBtn');b.hidden=!AC.cur;if(AC.cur)b.innerHTML=`${acDot(acName())}<span>${esc(acName())}</span> <small>Switch</small>`}
+function acOpen(s){$('#ac').hidden=false;document.body.style.overflow='hidden';acScr=s;acDraw();
+ /* an account made here doesn't load the bundled people until the list is opened */
+ if(s==='pick'&&!ACD&&/^u/.test(AC.cur))acData().then(d=>{if(!d)return;ACD=d;if(acScr==='pick'&&document.activeElement!==$('#acN'))acDraw()})}
+function acHide(){acStopNet();$('#ac').hidden=true;document.body.style.overflow='';acScr=''}
+$('#acX').onclick=()=>{if(acScr==='pick')acHide();else{acStopNet();acOpen('pick')}};
+function acDraw(){
+ const B=$('#acB'),X=$('#acX');X.textContent=acScr==='pick'?'Close':'Back';X.hidden=acScr==='pick'&&!AC.cur;$('#ac').scrollTop=0;
+ if(acScr==='pick'){
+  const on=AC.list,more=acBundled().filter(b=>!on.some(a=>a.id===b.id)),li=(a,t)=>`<li><button data-ac="go" data-id="${esc(a.id)}" class="${a.id===AC.cur?'on':''}">${acDot(a.name)}<span>${esc(a.name)}<small>${t}</small></span></button></li>`;
+  B.innerHTML=`<h2 class="big">Who's using Filmder?</h2><p>Everyone has their own watchlist, ratings and suggestions.</p>
+  <ul class="aclist">${on.map(a=>li(a,a.id===AC.cur?'Open now':'On this phone')).join('')}${more.map(a=>li(a,'Lists ready to open')).join('')}</ul>
+  <button class="btn red wide" data-ac="new" style="margin-top:0">New account</button><button class="btn ghost wide" data-ac="get" style="margin-top:10px">Bring my account from another phone</button>
+  ${AC.cur?`<div class="panel" style="margin-top:26px"><h3 style="margin-top:0">${esc(acName())}'s account</h3><label for="acN">Name</label><div class="mrow"><input id="acN" maxlength="24" value="${esc(acName())}"><button class="btn ghost" data-ac="name">Save name</button></div><div class="srow"><button class="btn ghost" data-ac="send">Move to another phone</button><button class="btn ghost" data-ac="del">Remove from this phone</button></div></div>`:''}
+  <p class="hint">Accounts are saved in this browser, with no password, so anyone using this phone can open them.</p>`}
+ if(acScr==='new'){
+  B.innerHTML=`<form class="panel" id="acF"><h2 class="big">New account</h2><label for="acNm">Your name</label><input id="acNm" maxlength="24" autocomplete="given-name">
+  <h3>Your Letterboxd lists</h3><ol class="steps"><li>On letterboxd.com, open <b>Settings</b>, then <b>Data</b>, then <b>Export your data</b>.</li><li>Choose the ZIP file here. No need to unzip it.</li></ol>
+  <label class="drop sm" for="acU"><span id="acUs">Choose my Letterboxd export (.zip)</span><input type="file" id="acU" accept=".zip,.csv" multiple></label>
+  <p class="hint">No Letterboxd, or no file yet? Leave it out. You can build a watchlist in Discover, or load the file later in Import.</p>
+  <p class="ptyerr" id="acMsg" role="alert"></p><button class="btn red wide">Create my account</button></form>`;
+  let fs=null;$('#acU').onchange=e=>{const l=[...e.target.files];if(l.length){fs=l;$('#acUs').textContent=l.map(f=>f.name).join(', ')}};
+  $('#acF').onsubmit=async e=>{e.preventDefault();const n=$('#acNm').value.trim(),M=$('#acMsg'),b=$('#acF button');if(!n){M.textContent='Type your name first.';$('#acNm').focus();return}
+   b.disabled=true;b.textContent='Setting up your account…';M.textContent='';
+   try{await acCreate(n,fs);ptyPut(PTY_LS,null);acReload(fs?'#tonight':'#discover')}
+   catch(x){b.disabled=false;b.textContent='Create my account';M.textContent=x&&x.code==='full'?'There isn\'t enough room on this phone for another account. Remove one nobody uses here first.':'That file didn\'t look like a Letterboxd export. Use the ZIP from Settings, Data, Export your data.'}}}
+ if(acScr==='send'){B.innerHTML=`<div class="panel"><h2 class="big">Move to another phone</h2><p>On the other phone, open Filmder, choose <b>Bring my account from another phone</b>, and type this code.</p><div class="ptycode" id="acCode">······</div><p class="ptystat" id="acMsg" role="status">Making a code…</p><p class="hint">This sends a copy of your lists, ratings and swipes, encrypted on the way. After that each phone keeps its own copy, so changes on one don't show up on the other. Your TMDB key isn't sent.</p></div>`;acSend()}
+ if(acScr==='get'){B.innerHTML=`<form class="panel" id="acF"><h2 class="big">Bring my account</h2><p>On the phone that has your account, tap your name at the top, then <b>Move to another phone</b>. Type the code it shows.</p><label for="acC">Code</label><input id="acC" class="ptyin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123"><p class="ptystat" id="acMsg" role="status" style="margin-top:14px"></p><button class="btn red wide">Find my account</button></form>`;
+  $('#acF').onsubmit=e=>{e.preventDefault();const c=ptyCode($('#acC').value);if(!c){$('#acMsg').textContent='That code doesn\'t look right. It\'s 6 letters and numbers.';return}acFetch(c)}}}
+$('#acB').addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(!b)return;const a=b.dataset.ac;
+ if(a==='go'){const id=b.dataset.id;if(id===AC.cur){acHide();return}const x=[...AC.list,...acBundled()].find(x=>x.id===id);if(x)acGo(id,x.name)}
+ if(a==='new'||a==='get'||a==='send')acOpen(a);
+ if(a==='name'){const n=$('#acN').value.trim(),m=acMine();if(n&&m){m.name=n;delete m.auto;acStore();ptyPut('filmder-party-me',null);acHead();acDraw()}}
+ if(a==='del'){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Remove for good?';return}
+  const id=AC.cur;try{localStorage.removeItem(acKey(id))}catch(x){}AC.list=AC.list.filter(x=>x.id!==id);AC.cur='';acStore();ptyPut(PTY_LS,null);ptyPut('filmder-party-me',null);acReload('#tonight')}});
+addEventListener('keydown',e=>{if(!$('#ac').hidden&&e.key.startsWith('Arrow'))e.stopPropagation()},true);
 
 retaste();route();renderAll();deal();posterPanel();
-if(!(window.claude&&window.claude.use)){
- if(!TK){setDM('friends',false);setTimeout(()=>deckD.show(msg('Films your friends loved','The ones you haven\'t seen yet. For "For you" and "Because you liked", add a free TMDB key: pick either one and deal.','<button class="btn red" data-act="ddeal">Deal suggestions</button>')))}
- fetch('posters.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;PMAP=m;POSTERS=true;$$('.card').forEach(el=>posterOn(el,el.dataset.k));swatches();posterPanel()}).catch(()=>{});
- fetch('data.json').then(r=>r.ok?r.json():null).then(d=>{if(!d)return;let cur=null;try{cur=JSON.parse(localStorage.getItem(LS))}catch(e){}
-  if(cur&&!cur.sample&&cur.bundled===d.bundled)return;S=norm(d);retaste();renderAll();deal();save();ptyData()}).catch(()=>{})}
+acBoot();
 ptyHash();
 deckD.show(msg('Find something new','Pick where suggestions come from, then deal. Nothing here changes your taste.','<button class="btn red" data-act="ddeal">Deal suggestions</button>'));
 
